@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Login</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --surface: #ffffff;
+    --ink: #1c1917;
+    --muted: #6b645b;
+    --border: #e6e0d5;
+    --accent: #1b5e3c;
+    --accent-dark: #154a2f;
+    --accent-soft: #e8f3ec;
+    --danger: #be123c;
+    --danger-soft: #fff1f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background:
+      radial-gradient(circle at top right, #e8f3ec 0%, transparent 42%),
+      radial-gradient(circle at bottom left, #fef3c7 0%, transparent 38%),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    margin: 0;
+    padding: 24px 16px;
+    display: grid;
+    place-items: center;
+  }
+  .card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 24px;
+    box-shadow: 0 18px 45px rgba(28, 25, 23, 0.08);
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-bottom: 22px;
+  }
+  .logo {
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    background: var(--ink);
+    display: grid;
+    place-items: center;
+    margin-bottom: 12px;
+    box-shadow: 0 8px 18px rgba(28, 25, 23, 0.18);
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .sub { font-size: 13px; color: var(--muted); margin: 0; }
+  .label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin: 14px 0 6px;
+  }
+  .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: #f3f0ea;
+    padding: 4px;
+    border-radius: 12px;
+  }
+  .seg button {
+    border: 0;
+    border-radius: 9px;
+    padding: 10px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+  }
+  .seg button.active {
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  }
+  .pw-wrap { position: relative; }
+  input {
+    width: 100%;
+    font: inherit;
+    font-size: 15px;
+    padding: 12px 64px 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    background: #faf9f6;
+    color: var(--ink);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  input:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .toggle-pw {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 8px;
+    cursor: pointer;
+  }
+  #btn {
+    width: 100%;
+    margin-top: 18px;
+    padding: 13px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(27, 94, 60, 0.25);
+    transition: background 0.15s, transform 0.1s;
+  }
+  #btn:hover:not(:disabled) { background: var(--accent-dark); }
+  #btn:active:not(:disabled) { transform: scale(0.99); }
+  #btn:disabled { opacity: 0.65; cursor: wait; }
+  #msg {
+    display: none;
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid #fecdd3;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+  }
+  #msg.show { display: block; }
+  select { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17a7 7 0 0 1 14 0"/><path d="M12 7v3"/><circle cx="12" cy="5.5" r="1.5"/></svg>
+    </div>
+    <h1>Staff Login</h1>
+    <p class="sub">Smart Restaurant Console</p>
+  </div>
+
+  <span class="label">Select role</span>
+  <div class="seg" role="tablist" aria-label="Role">
+    <button type="button" data-role="kitchen" class="active">Kitchen</button>
+    <button type="button" data-role="owner">Owner</button>
+  </div>
+  <select id="role" aria-hidden="true">
+    <option value="kitchen">Kitchen</option>
+    <option value="owner">Owner</option>
+  </select>
+
+  <label class="label" for="pw">Password</label>
+  <div class="pw-wrap">
+    <input id="pw" type="password" placeholder="Enter password" autocomplete="current-password">
+    <button type="button" class="toggle-pw" id="togglePw">Show</button>
+  </div>
+
+  <button id="btn">Sign in</button>
+  <p id="msg" role="alert"></p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const next = new URLSearchParams(location.search).get("next");
+const roleBtns = [...document.querySelectorAll("[data-role]")];
+
+function setRole(role) {
+  $("role").value = role;
+  roleBtns.forEach(b => b.classList.toggle("active", b.dataset.role === role));
+}
+
+if (next === "/owner") setRole("owner");
+roleBtns.forEach(b => b.onclick = () => { setRole(b.dataset.role); $("pw").focus(); });
+
+$("togglePw").onclick = () => {
+  const show = $("pw").type === "password";
+  $("pw").type = show ? "text" : "password";
+  $("togglePw").textContent = show ? "Hide" : "Show";
+};
+
+function showErr(text) {
+  $("msg").textContent = text;
+  $("msg").classList.toggle("show", Boolean(text));
+}
+
+async function login() {
+  showErr("");
+  $("btn").disabled = true;
+  $("btn").textContent = "Signing in...";
+  try {
+    const res = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: $("role").value, password: $("pw").value })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showErr(err.detail || "Login nahi hua.");
+      $("btn").disabled = false;
+      $("btn").textContent = "Sign in";
+      return;
+    }
+    const data = await res.json();
+    const allowed = ["/kitchen", "/owner"];
+    location.href = allowed.includes(next) ? next : (data.role === "owner" ? "/owner" : "/kitchen");
+  } catch {
+    showErr("Server se connection nahi ho raha.");
+    $("btn").disabled = false;
+    $("btn").textContent = "Sign in";
+  }
+}
+
+$("btn").onclick = login;
+$("pw").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+</script>
+</body>
+</html>

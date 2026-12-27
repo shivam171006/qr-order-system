@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menu</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --surface: #ffffff;
+    --ink: #1c1917;
+    --muted: #6b645b;
+    --border: #e6e0d5;
+    --accent: #1b5e3c;
+    --accent-dark: #154a2f;
+    --accent-soft: #e8f3ec;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
+    --danger: #be123c;
+    --danger-soft: #fff1f2;
+    --shadow: 0 2px 12px rgba(28, 25, 23, 0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    margin: 0;
+    padding-bottom: 132px;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(28, 25, 23, 0.96);
+    color: #fff;
+    backdrop-filter: blur(8px);
+    padding: 14px 16px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  }
+  .header-inner {
+    max-width: 520px;
+    margin: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--accent);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+  .subtitle { font-size: 12px; color: #d6d3d1; margin: 2px 0 0; }
+  .table-pill {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    white-space: nowrap;
+  }
+  main { max-width: 520px; margin: auto; padding: 16px; }
+  #msg {
+    display: none;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 14px;
+    line-height: 1.45;
+  }
+  #msg.show { display: block; background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #b7dec6; }
+  #msg.err { display: block; background: var(--danger-soft); color: var(--danger); border: 1px solid #fecdd3; }
+  .bill-banner {
+    display: none;
+    background: var(--surface);
+    border: 1.5px solid var(--accent);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: var(--shadow);
+  }
+  .bill-banner.show { display: flex; }
+  .bb-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .bb-amt { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .bb-status { font-size: 11px; font-weight: 700; color: var(--warn); }
+  .bb-btn {
+    border: 0;
+    border-radius: 10px;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 4px 2px 10px;
+  }
+  .section-head h2 { font-size: 15px; font-weight: 700; margin: 0; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .section-head span { font-size: 12px; color: var(--muted); }
+  .menu-list { display: flex; flex-direction: column; gap: 10px; }
+  .dish {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    box-shadow: var(--shadow);
+    transition: border-color 0.15s;
+  }
+  .dish.selected { border-color: var(--accent); background: #fcfefd; }
+  .dish-info { min-width: 0; }
+  .dish-name { font-size: 16px; font-weight: 600; line-height: 1.3; margin: 0 0 4px; }
+  .dish-price { font-size: 15px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .veg-dot {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border: 1.5px solid var(--accent);
+    border-radius: 2px;
+    position: relative;
+    margin-right: 6px;
+    vertical-align: -1px;
+  }
+  .veg-dot::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+  .stepper {
+    display: flex;
+    align-items: center;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+    flex-shrink: 0;
+  }
+  .dish.selected .stepper { border-color: var(--accent); background: var(--accent-soft); }
+  .step-btn {
+    width: 34px;
+    height: 36px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font-size: 20px;
+    font-weight: 600;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .add-btn {
+    height: 36px;
+    padding: 0 18px;
+    border: 1.5px solid var(--accent);
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .qty-val { min-width: 28px; text-align: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-dark); }
+  .note-card {
+    margin-top: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: var(--shadow);
+  }
+  .note-card label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  textarea, .utr-input {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 14px;
+    background: #faf9f6;
+    color: var(--ink);
+  }
+  textarea { resize: vertical; min-height: 54px; }
+  textarea:focus, .utr-input:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .help {
+    margin-top: 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+  .help h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 10px; }
+  .help-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .help-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 11px 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: #faf9f6;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .help-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  #callMsg { font-size: 13px; font-weight: 500; margin: 10px 0 0; color: var(--accent-dark); min-height: 18px; }
+  #callMsg.err { color: var(--danger); }
+  .cart-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 24px rgba(28, 25, 23, 0.08);
+  }
+  .cart-inner { max-width: 520px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .cart-meta { min-width: 0; }
+  .cart-count { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .cart-total { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+  #btn {
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 13px 22px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(27, 94, 60, 0.25);
+    white-space: nowrap;
+  }
+  #btn:disabled { background: #a8a29e; box-shadow: none; cursor: not-allowed; }
+  .empty { text-align: center; color: var(--muted); padding: 28px 16px; background: var(--surface); border: 1px dashed var(--border); border-radius: 14px; }
+
+  /* Bill & UPI Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(28, 25, 23, 0.6);
+    backdrop-filter: blur(3px);
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+  }
+  .modal-backdrop.open { display: flex; }
+  @media (min-width: 560px) { .modal-backdrop { align-items: center; } }
+  .sheet {
+    width: 100%;
+    max-width: 460px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 20px;
+    padding: 20px 18px 22px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .sheet-head h2 { margin: 0; font-size: 19px; }
+  .close-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: #faf9f6;
+    font-size: 18px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .bill-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 10px; }
+  .bill-table th, .bill-table td { padding: 6px 0; text-align: left; border-bottom: 1px solid #f0ece4; }
+  .bill-table th.num, .bill-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bill-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .totals-box {
+    background: #faf9f6;
+    border: 1px solid #efeae0;
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+  }
+  .tot-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin: 3px 0; font-variant-numeric: tabular-nums; }
+  .tot-row.grand { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #d6d0c4; font-size: 17px; font-weight: 800; color: var(--ink); }
+  .upi-box {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+    background: #fcfcfb;
+    margin-bottom: 12px;
+  }
+  .upi-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f3f0ea; padding: 4px; border-radius: 10px; margin: 8px 0 6px; }
+  .upi-tabs button { border: 0; border-radius: 7px; padding: 7px 6px; font: inherit; font-size: 12px; font-weight: 700; background: transparent; color: var(--muted); cursor: pointer; }
+  .upi-tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+  .upi-qr { width: 200px; height: 200px; max-width: 100%; display: block; margin: 6px auto 10px; border-radius: 8px; background: #fff; border: 1px solid var(--border); padding: 6px; object-fit: contain; }
+  .upi-qr.static { width: 230px; height: auto; padding: 0; }
+  .qr-warn { font-size: 12px; color: var(--warn); font-weight: 700; margin: 0 0 8px; display: none; }
+  .qr-warn.show { display: block; }
+  .upi-id-row { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 10px; flex-wrap: wrap; }
+  .copy-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 8px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .upi-open {
+    display: block;
+    width: 100%;
+    text-decoration: none;
+    text-align: center;
+    background: var(--ink);
+    color: #fff;
+    border-radius: 10px;
+    padding: 11px;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .claim-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 12px;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  .claim-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .alt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .alt-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px;
+    cursor: pointer;
+  }
+  .pending-box {
+    background: var(--warn-soft);
+    border: 1px solid #fcd34d;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 13px;
+    color: #92400e;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .upi-note { font-size: 12px; color: var(--muted); line-height: 1.4; margin: 6px 0 0; }
+  #billMsg { font-size: 13px; font-weight: 600; margin: 8px 0 0; min-height: 18px; color: var(--accent-dark); }
+  #billMsg.err { color: var(--danger); }
+  .rate-card {
+    margin-top: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+  .rate-card h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 8px; }
+  .stars { display: flex; gap: 6px; margin-bottom: 10px; }
+  .star-btn {
+    flex: 1;
+    border: 1px solid var(--border);
+    background: #faf9f6;
+    border-radius: 10px;
+    font-size: 22px;
+    line-height: 1;
+    padding: 9px 0;
+    cursor: pointer;
+    color: #c8c1b4;
+    transition: transform 0.1s, border-color 0.15s;
+  }
+  .star-btn.active { color: #d97706; border-color: #f59e0b; background: #fffbeb; }
+  .star-btn:active { transform: scale(0.95); }
+  .fb-fields { display: none; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .fb-fields.show { display: flex; }
+  .fb-submit {
+    width: 100%;
+    border: 0;
+    border-radius: 10px;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 11px;
+    cursor: pointer;
+  }
+  .fb-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+  #fbMsg { font-size: 13px; font-weight: 600; margin: 10px 0 0; color: var(--accent-dark); }
+  #fbMsg.err { color: var(--danger); }
+  .google-btn {
+    display: inline-block;
+    margin-top: 8px;
+    width: 100%;
+    text-align: center;
+    text-decoration: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 11px;
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17a7 7 0 0 1 14 0"/><path d="M12 7v3"/><circle cx="12" cy="5.5" r="1.5"/></svg>
+      </div>
+      <div>
+        <h1 id="title">Menu</h1>
+        <p class="subtitle">Freshly prepared to order</p>
+      </div>
+    </div>
+    <span class="table-pill" id="tableBadge">Scan QR</span>
+  </div>
+</header>
+
+<main>
+  <div id="msg" role="status"></div>
+
+  <div class="bill-banner" id="billBanner">
+    <div>
+      <div class="bb-label">Your Running Bill</div>
+      <div class="bb-amt" id="bbAmt">₹0.00</div>
+      <div class="bb-status" id="bbStatus"></div>
+    </div>
+    <button type="button" class="bb-btn" id="openBill">View &amp; Pay UPI</button>
+  </div>
+
+  <div class="section-head">
+    <h2>Dishes</h2>
+    <span id="dishCount"></span>
+  </div>
+  <div id="menu" class="menu-list"></div>
+
+  <div class="note-card">
+    <label for="note">Kitchen note (optional)</label>
+    <textarea id="note" maxlength="200" placeholder="e.g. Less spicy, no onion, extra chutney..."></textarea>
+  </div>
+
+  <section class="help">
+    <h2>Need help at your table?</h2>
+    <div class="help-row">
+      <button type="button" class="help-btn" data-reason="waiter">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>Waiter</span>
+      </button>
+      <button type="button" class="help-btn" data-reason="water">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+        <span>Paani</span>
+      </button>
+      <button type="button" class="help-btn" data-reason="bill">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+        <span>Bill</span>
+      </button>
+    </div>
+    <p id="callMsg"></p>
+  </section>
+
+  <section class="rate-card">
+    <h2>Khana kaisa laga? (Rate us)</h2>
+    <div class="stars" role="group" aria-label="Rating">
+      <button type="button" class="star-btn" data-star="1" aria-label="1 star">★</button>
+      <button type="button" class="star-btn" data-star="2" aria-label="2 stars">★</button>
+      <button type="button" class="star-btn" data-star="3" aria-label="3 stars">★</button>
+      <button type="button" class="star-btn" data-star="4" aria-label="4 stars">★</button>
+      <button type="button" class="star-btn" data-star="5" aria-label="5 stars">★</button>
+    </div>
+    <div class="fb-fields" id="fbFields">
+      <textarea id="fbComment" maxlength="400" placeholder="Koi suggestion ya feedback? (optional)"></textarea>
+      <input id="fbPhone" class="utr-input" type="tel" maxlength="15" placeholder="Mobile no. (optional — callback ke liye)">
+      <button type="button" class="fb-submit" id="fbBtn">Send Feedback</button>
+    </div>
+    <div id="fbMsg"></div>
+  </section>
+</main>
+
+<div class="cart-bar">
+  <div class="cart-inner">
+    <div class="cart-meta">
+      <div class="cart-count" id="cartCount">0 items selected</div>
+      <div class="cart-total" id="cartTotal">₹0</div>
+    </div>
+    <button id="btn" disabled>Place Order</button>
+  </div>
+</div>
+
+<!-- Live Bill & Dynamic UPI QR Sheet -->
+<div class="modal-backdrop" id="billModal" role="dialog" aria-modal="true" aria-labelledby="billModalTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="billModalTitle">Table Bill</h2>
+      <button type="button" class="close-btn" id="closeBill" aria-label="Close">×</button>
+    </div>
+    <div id="billContent">Loading...</div>
+    <p id="billMsg"></p>
+  </div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const table = Number(params.get("table"));
+const token = params.get("t") || "";
+const $ = id => document.getElementById(id);
+const callBtns = [...document.querySelectorAll("[data-reason]")];
+const CALL_LABEL = {
+  waiter: "Waiter ko bula diya hai. Bas aa rahe hain.",
+  water: "Paani ke liye waiter ko bata diya hai.",
+  bill: "Bill ke liye staff ko bata diya hai."
+};
+
+const qtyMap = {};
+const priceMap = {};
+let validQR = false;
+
+function fmtRs(paise) {
+  return "₹" + (paise / 100).toFixed(2);
+}
+
+function showMsg(text, isErr = false) {
+  const el = $("msg");
+  el.textContent = text;
+  el.className = isErr ? "err" : "show";
+  if (text) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function updateCart() {
+  let count = 0;
+  let total = 0;
+  for (const [id, q] of Object.entries(qtyMap)) {
+    count += q;
+    total += q * (priceMap[id] || 0);
+  }
+  $("cartCount").textContent = count === 1 ? "1 item selected" : count + " items selected";
+  $("cartTotal").textContent = "₹" + total;
+  $("btn").disabled = !validQR || count === 0;
+}
+
+function renderDishControl(row, d) {
+  const q = qtyMap[d.id] || 0;
+  row.classList.toggle("selected", q > 0);
+  const oldCtrl = row.querySelector(".ctrl");
+  const ctrl = document.createElement("div");
+  ctrl.className = "ctrl";
+
+  if (q === 0) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "add-btn";
+    add.textContent = "ADD";
+    add.onclick = () => {
+      qtyMap[d.id] = 1;
+      renderDishControl(row, d);
+      updateCart();
+    };
+    ctrl.append(add);
+  } else {
+    const box = document.createElement("div");
+    box.className = "stepper";
+    const minus = document.createElement("button");
+    minus.type = "button";
+    minus.className = "step-btn";
+    minus.setAttribute("aria-label", "Decrease quantity");
+    minus.textContent = "−";
+    minus.onclick = () => {
+      qtyMap[d.id] = Math.max(0, (qtyMap[d.id] || 0) - 1);
+      renderDishControl(row, d);
+      updateCart();
+    };
+    const val = document.createElement("span");
+    val.className = "qty-val";
+    val.textContent = String(q);
+    const plus = document.createElement("button");
+    plus.type = "button";
+    plus.className = "step-btn";
+    plus.setAttribute("aria-label", "Increase quantity");
+    plus.textContent = "+";
+    plus.onclick = () => {
+      qtyMap[d.id] = Math.min(20, (qtyMap[d.id] || 0) + 1);
+      renderDishControl(row, d);
+      updateCart();
+    };
+    box.append(minus, val, plus);
+    ctrl.append(box);
+  }
+
+  if (oldCtrl) oldCtrl.replaceWith(ctrl);
+  else row.append(ctrl);
+}
+
+async function fetchBill() {
+  if (!validQR) return null;
+  const q = new URLSearchParams({ table_no: String(table), token });
+  const res = await fetch("/api/table/bill?" + q.toString(), { cache: "no-store" });
+  if (!res.ok) return null;
+  const b = await res.json();
+  if (b.restaurant_name) $("title").textContent = b.restaurant_name;
+  $("billBanner").classList.toggle("show", Boolean(b.has_bill));
+  if (b.has_bill) {
+    $("bbAmt").textContent = fmtRs(b.total_paise);
+    $("bbStatus").textContent = b.pending_claim
+      ? "Verification pending (" + b.pending_claim.method.toUpperCase() + ")"
+      : (b.unserved_count > 0 ? b.unserved_count + " order in kitchen" : "Ready to pay");
+  }
+  return b;
+}
+
+function addTotRow(parent, label, value, isGrand = false) {
+  const r = document.createElement("div");
+  r.className = "tot-row" + (isGrand ? " grand" : "");
+  const s1 = document.createElement("span");
+  s1.textContent = label;
+  const s2 = document.createElement("span");
+  s2.textContent = value;
+  r.append(s1, s2);
+  parent.append(r);
+}
+
+async function submitClaim(method, utr, btn) {
+  $("billMsg").className = "";
+  $("billMsg").textContent = "";
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/table/payment-claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ table_no: table, token, method, utr })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(typeof err.detail === "string" ? err.detail : "Request nahi gayi.");
+    }
+    $("billMsg").textContent = method === "upi"
+      ? "✓ Staff ko notify kar diya hai! Verify hote hi bill close ho jayega."
+      : "✓ " + method.toUpperCase() + " payment request staff ko bhej di hai.";
+    await renderBillModal();
+    await fetchBill();
+  } catch (e) {
+    $("billMsg").className = "err";
+    $("billMsg").textContent = e.message || "Error aaya. Dobara try karein.";
+    btn.disabled = false;
+  }
+}
+
+async function renderBillModal() {
+  const root = $("billContent");
+  const b = await fetchBill();
+  if (!b || !b.has_bill) {
+    root.textContent = "Abhi koi unpaid order nahi hai.";
+    return;
+  }
+  $("billModalTitle").textContent = "Table " + b.table_no + " · Bill";
+
+  const frag = document.createDocumentFragment();
+  if (b.pending_claim) {
+    const p = document.createElement("div");
+    p.className = "pending-box";
+    const utrPart = b.pending_claim.utr ? " · UTR: " + b.pending_claim.utr : "";
+    p.textContent = "Verification pending: " + fmtRs(b.pending_claim.amount_paise) + " via " + b.pending_claim.method.toUpperCase() + utrPart + ". Staff check kar rahe hain.";
+    frag.append(p);
+  }
+
+  const tbl = document.createElement("table");
+  tbl.className = "bill-table";
+  const thead = document.createElement("thead");
+  const hr = document.createElement("tr");
+  for (const [label, cls] of [["Item", ""], ["Qty", "num"], ["Amt", "num"]]) {
+    const th = document.createElement("th");
+    th.textContent = label;
+    if (cls) th.className = cls;
+    hr.append(th);
+  }
+  thead.append(hr);
+  const tbody = document.createElement("tbody");
+  for (const l of b.lines) {
+    const tr = document.createElement("tr");
+    const tdN = document.createElement("td");
+    tdN.textContent = l.name;
+    const tdQ = document.createElement("td");
+    tdQ.className = "num";
+    tdQ.textContent = String(l.qty);
+    const tdA = document.createElement("td");
+    tdA.className = "num";
+    tdA.textContent = fmtRs(l.amount * 100);
+    tr.append(tdN, tdQ, tdA);
+    tbody.append(tr);
+  }
+  tbl.append(thead, tbody);
+  frag.append(tbl);
+
+  const tot = document.createElement("div");
+  tot.className = "totals-box";
+  addTotRow(tot, "Subtotal", fmtRs(b.subtotal_paise));
+  if (b.gst_percent > 0) {
+    const half = (b.gst_percent / 2).toString();
+    addTotRow(tot, "CGST (" + half + "%)", fmtRs(b.cgst_paise));
+    addTotRow(tot, "SGST (" + half + "%)", fmtRs(b.sgst_paise));
+  }
+  addTotRow(tot, "Total Payable", fmtRs(b.total_paise), true);
+  frag.append(tot);
+
+  if (b.upi_configured) {
+    const box = document.createElement("div");
+    box.className = "upi-box";
+    const h = document.createElement("div");
+    h.style.fontWeight = "700";
+    h.style.fontSize = "14px";
+    h.textContent = "Scan & Pay " + fmtRs(b.total_paise) + " (0% Fee UPI)";
+
+    const img = document.createElement("img");
+    img.className = "upi-qr";
+    const q = new URLSearchParams({ table_no: String(table), token, v: String(b.total_paise) });
+    const dynSrc = "/api/table/upi-qr.svg?" + q.toString();
+    img.src = dynSrc;
+    img.alt = "UPI Payment QR Code";
+
+    const qrWarn = document.createElement("div");
+    qrWarn.className = "qr-warn";
+    qrWarn.textContent = "Is QR par exact " + fmtRs(b.total_paise) + " manually daalein.";
+
+    box.append(h);
+    if (b.has_static_qr) {
+      const tabs = document.createElement("div");
+      tabs.className = "upi-tabs";
+      const tDyn = document.createElement("button");
+      tDyn.type = "button";
+      tDyn.className = "active";
+      tDyn.textContent = "Exact Amount QR";
+      const tStat = document.createElement("button");
+      tStat.type = "button";
+      tStat.textContent = "Paytm QR";
+      tDyn.onclick = () => {
+        tDyn.classList.add("active");
+        tStat.classList.remove("active");
+        img.src = dynSrc;
+        img.classList.remove("static");
+        qrWarn.classList.remove("show");
+      };
+      tStat.onclick = () => {
+        tStat.classList.add("active");
+        tDyn.classList.remove("active");
+        img.src = "/api/static-upi-qr.jpg";
+        img.classList.add("static");
+        qrWarn.classList.add("show");
+      };
+      tabs.append(tDyn, tStat);
+      box.append(tabs);
+    }
+
+    const idRow = document.createElement("div");
+    idRow.className = "upi-id-row";
+    const idTxt = document.createElement("span");
+    idTxt.textContent = b.upi_id;
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "copy-btn";
+    copy.textContent = "Copy";
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(b.upi_id);
+        copy.textContent = "Copied!";
+        setTimeout(() => copy.textContent = "Copy", 1800);
+      } catch {
+        copy.textContent = "Copy manually";
+      }
+    };
+    idRow.append(idTxt, copy);
+
+    const openApp = document.createElement("a");
+    openApp.className = "upi-open";
+    openApp.href = b.upi_uri;
+    openApp.textContent = "Pay via GPay / PhonePe / Paytm";
+
+    const utr = document.createElement("input");
+    utr.className = "utr-input";
+    utr.type = "text";
+    utr.maxLength = 24;
+    utr.placeholder = "Optional: UTR / Ref ID (last 4–12 digits)";
+
+    const paidBtn = document.createElement("button");
+    paidBtn.type = "button";
+    paidBtn.className = "claim-btn";
+    paidBtn.textContent = "I've Paid — Notify Staff";
+    paidBtn.onclick = () => submitClaim("upi", utr.value, paidBtn);
+
+    const note = document.createElement("p");
+    note.className = "upi-note";
+    note.textContent = "Payment karne ke baad upar button dabayein. Staff verify karke bill confirm karenge.";
+
+    box.append(img, qrWarn, idRow, openApp, utr, paidBtn, note);
+    frag.append(box);
+  } else {
+    const info = document.createElement("div");
+    info.className = "pending-box";
+    info.textContent = "UPI QR abhi restaurant ne setup nahi kiya hai. Neeche Cash ya Card select karein ya counter par pay karein.";
+    frag.append(info);
+  }
+
+  const alt = document.createElement("div");
+  alt.className = "alt-row";
+  const cashBtn = document.createElement("button");
+  cashBtn.type = "button";
+  cashBtn.className = "alt-btn";
+  cashBtn.textContent = "Pay Cash";
+  cashBtn.onclick = () => submitClaim("cash", "", cashBtn);
+  const cardBtn = document.createElement("button");
+  cardBtn.type = "button";
+  cardBtn.className = "alt-btn";
+  cardBtn.textContent = "Pay by Card";
+  cardBtn.onclick = () => submitClaim("card", "", cardBtn);
+  alt.append(cashBtn, cardBtn);
+  frag.append(alt);
+
+  root.replaceChildren(frag);
+}
+
+$("openBill").onclick = () => {
+  $("billMsg").textContent = "";
+  $("billModal").classList.add("open");
+  renderBillModal().catch(() => { $("billContent").textContent = "Bill load nahi hua."; });
+};
+$("closeBill").onclick = () => $("billModal").classList.remove("open");
+$("billModal").onclick = e => { if (e.target === $("billModal")) $("billModal").classList.remove("open"); };
+
+async function load() {
+  if (!table || !token) {
+    showMsg("Table ka QR dobara scan karein.", true);
+    $("btn").disabled = true;
+    callBtns.forEach(b => b.disabled = true);
+    return;
+  }
+  validQR = true;
+  $("title").textContent = "Table Menu";
+  $("tableBadge").textContent = "Table " + table;
+  const dishes = await (await fetch("/api/menu")).json();
+  $("dishCount").textContent = dishes.length + (dishes.length === 1 ? " item" : " items");
+  if (!dishes.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Abhi menu available nahi hai. Waiter ko bulayein.";
+    $("menu").replaceChildren(empty);
+  } else {
+    const rows = dishes.map(d => {
+      priceMap[d.id] = d.price;
+      qtyMap[d.id] = 0;
+      const row = document.createElement("div");
+      row.className = "dish";
+      row.dataset.dishId = d.id;
+
+      const info = document.createElement("div");
+      info.className = "dish-info";
+      const name = document.createElement("div");
+      name.className = "dish-name";
+      const dot = document.createElement("span");
+      dot.className = "veg-dot";
+      dot.setAttribute("aria-hidden", "true");
+      name.append(dot, document.createTextNode(d.name));
+      const price = document.createElement("div");
+      price.className = "dish-price";
+      price.textContent = "₹" + d.price;
+      info.append(name, price);
+
+      row.append(info);
+      renderDishControl(row, d);
+      return row;
+    });
+    $("menu").replaceChildren(...rows);
+  }
+  updateCart();
+  fetchBill().catch(() => {});
+}
+
+$("btn").onclick = async () => {
+  const items = Object.entries(qtyMap)
+    .filter(([, q]) => q > 0)
+    .map(([id, qty]) => ({ id: Number(id), qty }));
+  if (!items.length) { showMsg("Kam se kam ek dish chunein.", true); return; }
+  $("btn").disabled = true;
+  $("btn").textContent = "Sending...";
+  try {
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ table_no: table, token, items, note: $("note").value })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(typeof err.detail === "string" ? err.detail : "");
+    }
+    const data = await res.json();
+    showMsg("✓ Order #" + data.order_id + " kitchen me bhej diya gaya! Total ₹" + data.total);
+    for (const id of Object.keys(qtyMap)) qtyMap[id] = 0;
+    document.querySelectorAll("[data-dish-id]").forEach(row => {
+      const id = Number(row.dataset.dishId);
+      renderDishControl(row, { id, price: priceMap[id] });
+    });
+    $("note").value = "";
+    fetchBill().catch(() => {});
+  } catch (e) {
+    showMsg(e.message || "Order nahi gaya. Dobara try karein ya waiter ko bulayein.", true);
+  }
+  $("btn").textContent = "Place Order";
+  updateCart();
+};
+
+for (const b of callBtns) {
+  b.onclick = async () => {
+    const reason = b.dataset.reason;
+    callBtns.forEach(x => x.disabled = true);
+    $("callMsg").className = "";
+    try {
+      const res = await fetch("/api/waiter-call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ table_no: table, token, reason })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(typeof err.detail === "string" ? err.detail : "Request nahi gayi.");
+      }
+      $("callMsg").textContent = "✓ " + CALL_LABEL[reason];
+    } catch (e) {
+      $("callMsg").className = "err";
+      $("callMsg").textContent = e.message || "Connection error. Dobara try karein.";
+    }
+    setTimeout(() => callBtns.forEach(x => x.disabled = false), 5000);
+  };
+}
+
+load();
+
+let selectedRating = 0;
+const starBtns = [...document.querySelectorAll("[data-star]")];
+starBtns.forEach(btn => {
+  btn.onclick = () => {
+    if (!validQR) return;
+    selectedRating = Number(btn.dataset.star);
+    starBtns.forEach(s => s.classList.toggle("active", Number(s.dataset.star) <= selectedRating));
+    $("fbFields").classList.add("show");
+    $("fbMsg").className = "";
+    $("fbMsg").textContent = selectedRating >= 4
+      ? "Khushi hui! Chahein to comment add karein aur submit dabayein."
+      : "Sorry aapko koi dikkat aayi. Kripya batayein, owner turant dekhenge.";
+  };
+});
+
+$("fbBtn").onclick = async () => {
+  if (!validQR || !selectedRating) return;
+  $("fbBtn").disabled = true;
+  $("fbMsg").className = "";
+  try {
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        table_no: table,
+        token,
+        rating: selectedRating,
+        comment: $("fbComment").value,
+        phone: $("fbPhone").value
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(typeof err.detail === "string" ? err.detail : "Feedback submit nahi hua.");
+    }
+    const data = await res.json();
+    $("fbFields").classList.remove("show");
+    if (data.is_low) {
+      $("fbMsg").textContent = "✓ Dhanyavaad! Aapka feedback owner ko bhej diya gaya hai.";
+    } else {
+      $("fbMsg").textContent = "✓ Thank you for your " + data.rating + "★ rating!";
+      if (data.google_review_url) {
+        const a = document.createElement("a");
+        a.className = "google-btn";
+        a.href = data.google_review_url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "Share on Google Reviews ★";
+        $("fbMsg").append(a);
+      }
+    }
+    $("fbComment").value = "";
+    $("fbPhone").value = "";
+  } catch (e) {
+    $("fbMsg").className = "err";
+    $("fbMsg").textContent = e.message || "Error aaya. Dobara try karein.";
+  }
+  $("fbBtn").disabled = false;
+};
+</script>
+</body>
+</html>

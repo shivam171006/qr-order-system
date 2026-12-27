@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner Dashboard</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --surface: #ffffff;
+    --dark: #1c1917;
+    --ink: #1c1917;
+    --muted: #6b645b;
+    --border: #e6e0d5;
+    --accent: #1b5e3c;
+    --accent-dark: #154a2f;
+    --accent-soft: #e8f3ec;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --danger: #be123c;
+    --danger-bg: #fff1f2;
+    --danger-border: #fb7185;
+    --blue: #1d4ed8;
+    --blue-bg: #eff6ff;
+    --blue-border: #60a5fa;
+    --shadow: 0 3px 14px rgba(28, 25, 23, 0.05);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    margin: 0;
+    padding-bottom: 40px;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--dark);
+    color: #fff;
+    padding: 12px 20px;
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.16);
+  }
+  .header-inner {
+    max-width: 1120px;
+    margin: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav a { color: #d6d3d1; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 11px; border-radius: 8px; }
+  nav a:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.18);
+    color: #fde68a;
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+  .badge.live { background: rgba(34, 197, 94, 0.18); color: #bbf7d0; }
+  .badge.live .dot { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  .hdr-btn {
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    border-radius: 10px;
+    padding: 7px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  main { max-width: 1120px; margin: auto; padding: 20px; }
+  #msg {
+    display: none;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    margin: 0 0 16px;
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    border: 1px solid #b7dec6;
+  }
+  #msg.show { display: block; }
+  #msg.err { display: block; background: var(--danger-bg); color: var(--danger); border-color: #fecdd3; }
+  #msg a { color: inherit; font-weight: 700; text-decoration: underline; }
+  .upi-banner {
+    display: none;
+    background: var(--amber-soft);
+    border: 1px solid #fcd34d;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #92400e;
+    margin-bottom: 16px;
+  }
+  .upi-banner.show { display: block; }
+  .upi-banner code { background: rgba(255, 255, 255, 0.7); padding: 2px 6px; border-radius: 5px; font-weight: 700; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .kpi-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 6px; }
+  .kpi-val { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--ink); }
+  .kpi.accent .kpi-val { color: var(--accent); }
+  section { margin-top: 28px; scroll-margin-top: 80px; }
+  .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  h2 { font-size: 18px; font-weight: 800; margin: 0; letter-spacing: -0.01em; }
+  h2.danger { color: var(--danger); }
+  h2.blue { color: var(--blue); }
+  .claims-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .claim-card {
+    background: var(--blue-bg);
+    border: 2px solid var(--blue-border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 4px 14px rgba(29, 78, 216, 0.1);
+  }
+  .claim-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .claim-title { font-size: 18px; font-weight: 800; color: #1e3a8a; }
+  .claim-amt { font-size: 19px; font-weight: 800; color: #1e3a8a; font-variant-numeric: tabular-nums; }
+  .claim-meta { font-size: 13px; color: #1e40af; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .utr-pill { background: #fff; border: 1px solid #93c5fd; color: #1e3a8a; padding: 2px 8px; border-radius: 6px; font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 12px; }
+  .claim-actions { display: flex; gap: 8px; margin-top: 4px; }
+  button.reject {
+    border: 1.5px solid var(--danger-border);
+    background: #fff;
+    color: var(--danger);
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 14px;
+    cursor: pointer;
+  }
+  .calls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+  .call {
+    background: var(--danger-bg);
+    border: 2px solid var(--danger-border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .call-info { font-size: 15px; font-weight: 700; color: #881337; }
+  .call button { border: 0; border-radius: 9px; background: var(--danger); color: #fff; font: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; cursor: pointer; }
+  .tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
+  .card h3 { margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tbl-title { font-size: 18px; font-weight: 800; }
+  .tbl-ids { font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 6px; }
+  .warn { font-size: 12px; font-weight: 700; color: var(--amber); background: var(--amber-soft); padding: 4px 10px; border-radius: 999px; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid #f0ece4; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .totals { background: #faf9f6; border: 1px solid #efeae0; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.6; margin-bottom: 12px; }
+  .tot-row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .tot-row.grand { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #d6d0c4; font-size: 16px; font-weight: 800; color: var(--ink); }
+  .actions { display: flex; gap: 8px; align-items: center; margin-top: auto; }
+  select { font: inherit; font-size: 14px; font-weight: 600; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--border); background: #faf9f6; color: var(--ink); }
+  button.primary {
+    flex: 1;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 11px 14px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(27, 94, 60, 0.22);
+  }
+  button.primary:disabled { opacity: 0.6; cursor: wait; }
+  button.ghost { border: 1px solid var(--border); background: #fff; color: var(--ink); border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; cursor: pointer; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 6px 16px; box-shadow: var(--shadow); }
+  .bill-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f0ece4; flex-wrap: wrap; }
+  .bill-row:last-child { border-bottom: 0; }
+  .bill-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+  .bill-no { font-weight: 800; font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+  .method-tag { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; background: #f3f0ea; color: var(--muted); letter-spacing: 0.04em; }
+  .bill-right { display: flex; align-items: center; gap: 12px; }
+  .bill-amt { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 15px; }
+  .bill-link { text-decoration: none; font-size: 13px; font-weight: 700; color: var(--accent); padding: 6px 12px; border-radius: 8px; background: var(--accent-soft); }
+  .wa-btn { border: 1px solid #86efac; background: #f0fdf4; color: #166534; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+  .wa-btn:hover { background: #dcfce7; }
+  .fb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .fb-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; }
+  .fb-card.open { background: var(--danger-bg); border: 2px solid var(--danger-border); }
+  .fb-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .fb-stars { color: #d97706; font-weight: 800; font-size: 15px; letter-spacing: 1px; }
+  .fb-comment { font-size: 14px; color: var(--ink); line-height: 1.4; }
+  .fb-meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fb-hint { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  .fb-hint code { background: #efeae0; padding: 1px 5px; border-radius: 4px; }
+  .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .dish { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); }
+  .dish-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .dish-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .status-dot.off { background: #a8a29e; }
+  .dish-name { font-weight: 700; font-size: 15px; }
+  .dish-price { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .off { color: #8b857c; text-decoration: line-through; }
+  .dish-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dish button { border: 1px solid var(--border); background: #faf9f6; color: var(--ink); border-radius: 9px; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+  .dish button.restore { background: var(--accent-soft); color: var(--accent-dark); border-color: #b7dec6; }
+  .dish button.del { color: var(--danger); border-color: #fecdd3; background: var(--danger-bg); }
+  .add-dish { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; box-shadow: var(--shadow); }
+  .add-dish input, .edit-row input { font: inherit; font-size: 14px; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 9px; background: #faf9f6; color: var(--ink); }
+  .add-dish input[name="name"], .edit-row input[name="name"] { flex: 2; min-width: 160px; }
+  .add-dish input[name="price"], .edit-row input[name="price"] { flex: 1; min-width: 90px; max-width: 130px; }
+  .edit-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .order-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .order-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #f3f0ea; color: var(--ink); }
+  .order-chip button { border: 0; background: transparent; color: var(--danger); font-weight: 800; font-size: 12px; cursor: pointer; padding: 0 2px; }
+  .qr-hint { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
+  #qrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+  .qr { background: var(--surface); text-align: center; border: 1px solid var(--border); border-radius: 14px; padding: 12px; break-inside: avoid; box-shadow: var(--shadow); }
+  .qr img { width: 100%; display: block; border-radius: 8px; }
+  .qr-label { font-weight: 800; font-size: 15px; margin-top: 8px; }
+  .qr-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .empty { background: var(--surface); border: 1px dashed var(--border); border-radius: 14px; padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; margin: 0; }
+    @media print {
+    body { background: #fff; padding: 0; }
+    main { max-width: none; padding: 0; }
+    header, #msg, #upiBanner, .kpi-grid, #claimsSection, #callsSection, #tablesSection, #billsSection, #feedbackSection, #menuSection, .noprint { display: none !important; }
+    #qrSection { margin: 0; }
+    #qrSection h2 { margin-bottom: 12px; }
+    #qrs { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .qr { box-shadow: none; border: 1.5px solid #222; border-radius: 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M5 17a7 7 0 0 1 14 0"/><path d="M12 7v3"/><circle cx="12" cy="5.5" r="1.5"/></svg>
+      </div>
+      <h1>Owner Dashboard</h1>
+    </div>
+    <nav aria-label="Sections">
+      <a href="#tablesSection">Tables</a>
+      <a href="#billsSection">Bills</a>
+      <a href="#feedbackSection">Feedback</a>
+      <a href="#menuSection">Menu</a>
+      <a href="#qrSection">Table QR</a>
+    </nav>
+    <div class="header-right">
+      <span id="conn" class="badge"><span class="dot"></span><span id="connText">Connecting...</span></span>
+      <button id="logout" class="hdr-btn">Logout</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p id="msg" role="status"></p>
+
+  <div class="upi-banner" id="upiBanner">
+    <strong>Dynamic UPI QR abhi band hai:</strong> Customers ke phone par 0%-fee UPI QR dikhane ke liye <code>config.py</code> me <code>UPI_ID = "yourname@upi"</code> add karke server restart karein.
+  </div>
+
+  <div class="kpi-grid" aria-label="Today summary">
+    <div class="kpi">
+      <div class="kpi-label">Today's Orders</div>
+      <div class="kpi-val" id="kpiOrders">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Bills Generated</div>
+      <div class="kpi-val" id="kpiBills">—</div>
+    </div>
+    <div class="kpi accent">
+      <div class="kpi-label">Today's Sale</div>
+      <div class="kpi-val" id="kpiSale">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">GST Collected</div>
+      <div class="kpi-val" id="kpiGst">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Rating</div>
+      <div class="kpi-val" id="kpiRating">—</div>
+    </div>
+  </div>
+
+  <section id="claimsSection" hidden>
+    <div class="sec-head">
+      <h2 class="blue">UPI / Payment Requests (Verify First)</h2>
+    </div>
+    <div id="claims" class="claims-grid"></div>
+  </section>
+
+  <section id="callsSection" hidden>
+    <div class="sec-head">
+      <h2 class="danger">Waiter Calls</h2>
+    </div>
+    <div id="calls" class="calls-grid"></div>
+  </section>
+
+  <section id="tablesSection">
+    <div class="sec-head">
+      <h2>Live Tables (Unpaid)</h2>
+    </div>
+    <div id="tables"></div>
+  </section>
+
+  <section id="billsSection">
+    <div class="sec-head">
+      <h2>Aaj ke Bills</h2>
+    </div>
+    <div id="bills"></div>
+  </section>
+
+  <section id="feedbackSection">
+    <div class="sec-head">
+      <h2>Customer Feedback</h2>
+      <span id="fbBadge" class="warn" hidden></span>
+    </div>
+    <p class="fb-hint" id="fbHint" hidden>Optional: 4–5★ customers ko Google Review par bhejne ke liye <code>config.py</code> me <code>GOOGLE_REVIEW_URL = "https://..."</code> add karein.</p>
+    <div id="feedback"></div>
+  </section>
+
+  <section id="menuSection">
+    <div class="sec-head">
+      <h2>Menu Management</h2>
+    </div>
+    <form class="add-dish" id="addDishForm">
+      <input name="name" type="text" maxlength="80" placeholder="New dish name (e.g. Masala Chai)" required>
+      <input name="price" type="number" min="1" max="50000" placeholder="Price ₹" required>
+      <button type="submit" class="primary" style="flex:0 0 auto; padding:9px 16px;">+ Add Dish</button>
+    </form>
+    <div id="menu" class="menu-grid"></div>
+  </section>
+
+  <section id="qrSection">
+    <div class="sec-head">
+      <h2>Table QR Codes</h2>
+      <button class="ghost noprint" onclick="window.print()">Print QR Sheet</button>
+    </div>
+    <p class="qr-hint noprint">Dhyan: QR me is page ka address ban jata hai. Isliye yeh page tab kholo jab address wahi ho jo customers ke phone me chalega (LAN IP ya live domain).</p>
+    <div id="qrs"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const selectedMethod = {};
+const REASON_LABEL = { waiter: "Call waiter", water: "Paani (Water)", bill: "Bill please" };
+
+function fmtRs(paise) {
+  return "₹" + (paise / 100).toFixed(2);
+}
+
+function setMsg(text, isErr = false, billLink = null) {
+  const el = $("msg");
+  el.className = text ? (isErr ? "err" : "show") : "";
+  el.textContent = text;
+  if (billLink) {
+    const space = document.createTextNode(" ");
+    const a = document.createElement("a");
+    a.href = billLink;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "Bill kholo";
+    el.append(space, a);
+  }
+}
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  if (res.status === 401) { location.href = "/login?next=/owner"; throw new Error("login"); }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(typeof err.detail === "string" ? err.detail : "fail");
+  }
+  return res.json();
+}
+
+async function loadClaims() {
+  const claims = await api("/api/owner/claims");
+  $("claimsSection").hidden = claims.length === 0;
+  $("claims").replaceChildren(...claims.map(c => {
+    const card = document.createElement("div");
+    card.className = "claim-card";
+
+    const head = document.createElement("div");
+    head.className = "claim-head";
+    const title = document.createElement("span");
+    title.className = "claim-title";
+    title.textContent = "Table " + c.table_no + " · " + c.method.toUpperCase();
+    const amt = document.createElement("span");
+    amt.className = "claim-amt";
+    amt.textContent = fmtRs(c.amount_paise);
+    head.append(title, amt);
+
+    const meta = document.createElement("div");
+    meta.className = "claim-meta";
+    meta.append(document.createTextNode(
+      "Orders: " + c.order_ids.map(id => "#" + id).join(", ") + " · " + c.created_at.slice(11, 16)
+    ));
+    if (c.utr) {
+      const utr = document.createElement("span");
+      utr.className = "utr-pill";
+      utr.textContent = "UTR: " + c.utr;
+      meta.append(utr);
+    }
+    if (c.has_extra_orders) {
+      const w = document.createElement("span");
+      w.className = "warn";
+      w.textContent = "New order added after request";
+      meta.append(w);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "claim-actions";
+    const verifyBtn = document.createElement("button");
+    verifyBtn.className = "primary";
+    verifyBtn.textContent = "Confirm Paid & Bill";
+    verifyBtn.onclick = async () => {
+      verifyBtn.disabled = true;
+      try {
+        const res = await api("/api/owner/claims/" + c.id + "/verify", { method: "POST" });
+        const billUrl = "/owner/bill/" + res.bill_id;
+        setMsg("Table " + c.table_no + " verified! Bill " + res.bill_no + " ban gaya.", false, billUrl);
+        window.open(billUrl, "_blank", "noopener");
+        await refreshLive();
+      } catch (e) {
+        if (e.message !== "login") {
+          setMsg(e.message === "fail" ? "Verify nahi hua." : e.message, true);
+          await refreshLive().catch(() => {});
+        }
+      }
+    };
+
+    const rejectBtn = document.createElement("button");
+    rejectBtn.className = "reject";
+    rejectBtn.textContent = "Reject";
+    rejectBtn.onclick = async () => {
+      if (!confirm("Table " + c.table_no + " ki payment request reject karni hai?")) return;
+      rejectBtn.disabled = true;
+      try {
+        await api("/api/owner/claims/" + c.id + "/reject", { method: "POST" });
+        setMsg("Table " + c.table_no + " ki payment request reject kar di.", false);
+        await refreshLive();
+      } catch (e) {
+        if (e.message !== "login") setMsg(e.message, true);
+      }
+    };
+
+    actions.append(verifyBtn, rejectBtn);
+    card.append(head, meta, actions);
+    return card;
+  }));
+}
+
+async function loadCalls() {
+  const calls = await api("/api/waiter-calls");
+  $("callsSection").hidden = calls.length === 0;
+  $("calls").replaceChildren(...calls.map(c => {
+    const row = document.createElement("div");
+    row.className = "call";
+    const info = document.createElement("span");
+    info.className = "call-info";
+    const t = c.created_at.slice(11, 16);
+    info.textContent = "Table " + c.table_no + " · " + (REASON_LABEL[c.reason] || c.reason) + " (" + t + ")";
+    const btn = document.createElement("button");
+    btn.textContent = "Done";
+    btn.onclick = async () => {
+      btn.disabled = true;
+      await api("/api/waiter-calls/" + c.id + "/done", { method: "POST" }).catch(() => {});
+      loadCalls().catch(() => {});
+    };
+    row.append(info, btn);
+    return row;
+  }));
+}
+
+async function loadSummary() {
+  const s = await api("/api/owner/summary");
+  $("kpiOrders").textContent = String(s.orders);
+  $("kpiBills").textContent = String(s.bills);
+  $("kpiSale").textContent = fmtRs(s.sale_paise);
+  $("kpiGst").textContent = s.gst_percent > 0 ? fmtRs(s.gst_paise) : "₹0.00";
+  $("upiBanner").classList.toggle("show", !s.upi_configured);
+  if (!$("qrs").children.length) {
+    for (let n = 1; n <= s.tables; n++) {
+      const box = document.createElement("div");
+      box.className = "qr";
+      const img = document.createElement("img");
+      img.src = "/owner/qr/" + n + ".svg";
+      img.alt = "Table " + n + " QR";
+      const label = document.createElement("div");
+      label.className = "qr-label";
+      label.textContent = "Table " + n;
+      const sub = document.createElement("div");
+      sub.className = "qr-sub";
+      sub.textContent = "Scan to order & pay";
+      box.append(img, label, sub);
+      $("qrs").append(box);
+    }
+  }
+}
+
+function buildLineTable(lines) {
+  const table = document.createElement("table");
+  const thead = document.createElement("thead");
+  const hr = document.createElement("tr");
+  for (const [label, cls] of [["Item", ""], ["Qty", "num"], ["Amount", "num"]]) {
+    const th = document.createElement("th");
+    th.textContent = label;
+    if (cls) th.className = cls;
+    hr.append(th);
+  }
+  thead.append(hr);
+  const tbody = document.createElement("tbody");
+  for (const l of lines) {
+    const tr = document.createElement("tr");
+    const tdName = document.createElement("td");
+    tdName.textContent = l.name;
+    const tdQty = document.createElement("td");
+    tdQty.className = "num";
+    tdQty.textContent = String(l.qty);
+    const tdAmt = document.createElement("td");
+    tdAmt.className = "num";
+    tdAmt.textContent = fmtRs(l.amount * 100);
+    tr.append(tdName, tdQty, tdAmt);
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+  return table;
+}
+
+function addTotRow(parent, label, value, isGrand = false) {
+  const row = document.createElement("div");
+  row.className = "tot-row" + (isGrand ? " grand" : "");
+  const s1 = document.createElement("span");
+  s1.textContent = label;
+  const s2 = document.createElement("span");
+  s2.textContent = value;
+  row.append(s1, s2);
+  parent.append(row);
+}
+
+async function loadTables() {
+  const tables = await api("/api/owner/tables");
+  if (!tables.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Abhi koi unpaid table nahi hai.";
+    $("tables").className = "";
+    $("tables").replaceChildren(empty);
+    return;
+  }
+  $("tables").className = "tables-grid";
+  $("tables").replaceChildren(...tables.map(t => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const h3 = document.createElement("h3");
+    const titleWrap = document.createElement("span");
+    const title = document.createElement("span");
+    title.className = "tbl-title";
+    title.textContent = "Table " + t.table_no;
+    const ids = document.createElement("span");
+    ids.className = "tbl-ids";
+    ids.textContent = t.order_ids.map(id => "#" + id).join(", ");
+    titleWrap.append(title, ids);
+    h3.append(titleWrap);
+    if (t.unserved_count > 0) {
+      const badge = document.createElement("span");
+      badge.className = "warn";
+      badge.textContent = t.unserved_count + " in kitchen";
+      h3.append(badge);
+    }
+
+    const itemsTable = buildLineTable(t.lines);
+
+    const chips = document.createElement("div");
+    chips.className = "order-chips";
+    for (const ord of (t.orders || [])) {
+      const chip = document.createElement("span");
+      chip.className = "order-chip";
+      chip.append(document.createTextNode("#" + ord.id + " · ₹" + ord.total + " · " + ord.status));
+      const x = document.createElement("button");
+      x.type = "button";
+      x.title = "Cancel Order #" + ord.id;
+      x.setAttribute("aria-label", "Cancel Order #" + ord.id);
+      x.textContent = "×";
+      x.onclick = async () => {
+        const reason = prompt("Order #" + ord.id + " (Table " + t.table_no + ") cancel karna hai? Reason (optional):", "");
+        if (reason === null) return;
+        x.disabled = true;
+        try {
+          await api("/api/orders/" + ord.id + "/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason })
+          });
+          setMsg("Order #" + ord.id + " cancel ho gaya.");
+          await refreshLive();
+        } catch (e) {
+          if (e.message !== "login") setMsg(e.message, true);
+        }
+      };
+      chip.append(x);
+      chips.append(chip);
+    }
+
+    const totals = document.createElement("div");
+    totals.className = "totals";
+    addTotRow(totals, "Subtotal", fmtRs(t.subtotal_paise));
+    if (t.gst_percent > 0) {
+      const half = (t.gst_percent / 2).toString();
+      addTotRow(totals, "CGST (" + half + "%)", fmtRs(t.cgst_paise));
+      addTotRow(totals, "SGST (" + half + "%)", fmtRs(t.sgst_paise));
+    }
+    addTotRow(totals, "Grand Total", fmtRs(t.total_paise), true);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const sel = document.createElement("select");
+    for (const [val, label] of [["cash", "Cash"], ["upi", "UPI"], ["card", "Card"]]) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = label;
+      sel.append(opt);
+    }
+    sel.value = selectedMethod[t.table_no] || "cash";
+    sel.onchange = () => { selectedMethod[t.table_no] = sel.value; };
+
+    const btn = document.createElement("button");
+    btn.className = "primary";
+    btn.textContent = "Paid + Bill banao";
+    btn.onclick = async () => {
+      if (t.unserved_count > 0 && !confirm("Is table ke " + t.unserved_count + " order abhi serve nahi hue. Phir bhi bill banana hai?")) {
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = await api("/api/owner/tables/" + t.table_no + "/pay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order_ids: t.order_ids, method: sel.value })
+        });
+        const billUrl = "/owner/bill/" + res.bill_id;
+        delete selectedMethod[t.table_no];
+        setMsg("Table " + t.table_no + " ka bill " + res.bill_no + " ban gaya.", false, billUrl);
+        window.open(billUrl, "_blank", "noopener");
+        await refreshLive();
+      } catch (e) {
+        if (e.message !== "login") {
+          setMsg(e.message === "fail" ? "Bill nahi bana. Dobara try karein." : e.message, true);
+          await refreshLive().catch(() => {});
+        }
+      }
+    };
+
+    actions.append(sel, btn);
+    card.append(h3, chips, itemsTable, totals, actions);
+    return card;
+  }));
+}
+
+function buildWhatsAppBillText(b) {
+  const lines = [
+    "*" + b.restaurant_name + "*",
+    b.title + " · " + b.bill_no,
+    "Table: " + b.table_no + " | " + b.created_at,
+    "Payment: " + b.method.toUpperCase() + (b.utr ? " (UTR: " + b.utr + ")" : ""),
+    "--------------------",
+    ...b.lines.map(l => l.qty + " x " + l.name + " = ₹" + Number(l.amount).toFixed(2)),
+    "--------------------",
+    "Subtotal: " + fmtRs(b.subtotal_paise),
+  ];
+  if (b.gst_percent > 0) {
+    const half = (b.gst_percent / 2).toString();
+    lines.push("CGST (" + half + "%): " + fmtRs(b.cgst_paise));
+    lines.push("SGST (" + half + "%): " + fmtRs(b.sgst_paise));
+  }
+  lines.push("*Total: " + fmtRs(b.total_paise) + "*");
+  lines.push("Thank you! Visit again.");
+  return lines.join("\n");
+}
+
+async function shareBillWhatsApp(billId) {
+  try {
+    const b = await api("/api/owner/bills/" + billId);
+    const raw = prompt("Customer ka 10-digit WhatsApp number (optional — khaali chhodne par contact picker khulega):", "");
+    if (raw === null) return;
+    const digits = raw.replace(/\D+/g, "");
+    let wa = "https://wa.me/";
+    if (digits.length === 10) wa += "91" + digits;
+    else if (digits.length === 12 && digits.startsWith("91")) wa += digits;
+    else if (digits.length > 0) { alert("10-digit mobile number sahi se daalein."); return; }
+    wa += "?text=" + encodeURIComponent(buildWhatsAppBillText(b));
+    window.open(wa, "_blank", "noopener");
+  } catch (e) {
+    if (e.message !== "login") setMsg("Bill WhatsApp text load nahi hua.", true);
+  }
+}
+
+async function loadFeedback() {
+  const data = await api("/api/owner/feedback");
+  $("kpiRating").textContent = data.avg_rating !== null ? (data.avg_rating + "★") : "—";
+  $("fbBadge").hidden = data.open_alerts === 0;
+  $("fbBadge").textContent = data.open_alerts + " low-rating alert";
+  $("fbHint").hidden = data.google_review_configured;
+  if (!data.items.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Abhi koi customer feedback nahi aaya.";
+    $("feedback").className = "";
+    $("feedback").replaceChildren(empty);
+    return;
+  }
+  $("feedback").className = "fb-grid";
+  $("feedback").replaceChildren(...data.items.map(f => {
+    const card = document.createElement("div");
+    card.className = "fb-card" + (f.status === "open" ? " open" : "");
+
+    const top = document.createElement("div");
+    top.className = "fb-top";
+    const stars = document.createElement("span");
+    stars.className = "fb-stars";
+    stars.textContent = "★".repeat(f.rating) + "☆".repeat(5 - f.rating);
+    const tbl = document.createElement("strong");
+    tbl.textContent = "Table " + f.table_no;
+    top.append(stars, tbl);
+
+    card.append(top);
+    if (f.comment) {
+      const c = document.createElement("div");
+      c.className = "fb-comment";
+      c.textContent = f.comment;
+      card.append(c);
+    }
+    const meta = document.createElement("div");
+    meta.className = "fb-meta";
+    const left = document.createElement("span");
+    left.textContent = f.created_at.slice(5, 16) + (f.customer_phone ? " · " + f.customer_phone : "");
+    meta.append(left);
+    if (f.status === "open") {
+      const btn = document.createElement("button");
+      btn.className = "reject";
+      btn.style.padding = "5px 10px";
+      btn.textContent = "Mark Resolved";
+      btn.onclick = async () => {
+        btn.disabled = true;
+        await api("/api/owner/feedback/" + f.id + "/resolve", { method: "POST" }).catch(() => {});
+        loadFeedback().catch(() => {});
+      };
+      meta.append(btn);
+    }
+    card.append(meta);
+    return card;
+  }));
+}
+
+async function loadBills() {
+  const bills = await api("/api/owner/bills");
+  if (!bills.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Aaj abhi koi bill nahi bana.";
+    $("bills").className = "";
+    $("bills").replaceChildren(empty);
+    return;
+  }
+  $("bills").className = "panel";
+  $("bills").replaceChildren(...bills.map(b => {
+    const row = document.createElement("div");
+    row.className = "bill-row";
+
+    const meta = document.createElement("div");
+    meta.className = "bill-meta";
+    const no = document.createElement("span");
+    no.className = "bill-no";
+    no.textContent = b.bill_no;
+    const tbl = document.createElement("span");
+    tbl.textContent = "Table " + b.table_no + " · " + b.created_at.slice(11, 16);
+    const m = document.createElement("span");
+    m.className = "method-tag";
+    m.textContent = b.method.toUpperCase();
+    meta.append(no, tbl, m);
+    if (b.utr) {
+      const u = document.createElement("span");
+      u.className = "utr-pill";
+      u.textContent = "UTR: " + b.utr;
+      meta.append(u);
+    }
+
+    const right = document.createElement("div");
+    right.className = "bill-right";
+    const amt = document.createElement("span");
+    amt.className = "bill-amt";
+    amt.textContent = fmtRs(b.total_paise);
+    const wa = document.createElement("button");
+    wa.type = "button";
+    wa.className = "wa-btn";
+    wa.textContent = "WhatsApp";
+    wa.onclick = () => shareBillWhatsApp(b.id);
+    const link = document.createElement("a");
+    link.className = "bill-link";
+    link.href = "/owner/bill/" + b.id;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Dekho / Print";
+    right.append(amt, wa, link);
+
+    row.append(meta, right);
+    return row;
+  }));
+}
+
+let editingDishId = null;
+
+$("addDishForm").onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target;
+  const name = form.name.value.trim();
+  const price = Number(form.price.value);
+  if (!name || !price || price < 1) return;
+  try {
+    await api("/api/owner/menu", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, price })
+    });
+    form.reset();
+    setMsg('"' + name + '" menu me add ho gayi.');
+    await loadMenu();
+  } catch (err) {
+    if (err.message !== "login") setMsg(err.message, true);
+  }
+};
+
+async function loadMenu() {
+  const dishes = await api("/api/owner/menu");
+  $("menu").replaceChildren(...dishes.map(d => {
+    const row = document.createElement("div");
+    row.className = "dish";
+
+    if (editingDishId === d.id) {
+      const edit = document.createElement("div");
+      edit.className = "edit-row";
+      const nmIn = document.createElement("input");
+      nmIn.name = "name";
+      nmIn.type = "text";
+      nmIn.maxLength = 80;
+      nmIn.value = d.name;
+      const prIn = document.createElement("input");
+      prIn.name = "price";
+      prIn.type = "number";
+      prIn.min = 1;
+      prIn.max = 50000;
+      prIn.value = String(d.price);
+      edit.append(nmIn, prIn);
+
+      const btns = document.createElement("div");
+      btns.className = "dish-btns";
+      const save = document.createElement("button");
+      save.className = "restore";
+      save.textContent = "Save";
+      save.onclick = async () => {
+        save.disabled = true;
+        try {
+          await api("/api/owner/menu/" + d.id, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: nmIn.value.trim(), price: Number(prIn.value) })
+          });
+          editingDishId = null;
+          setMsg("Dish update ho gayi.");
+          await loadMenu();
+        } catch (err) {
+          save.disabled = false;
+          if (err.message !== "login") setMsg(err.message, true);
+        }
+      };
+      const cancel = document.createElement("button");
+      cancel.textContent = "Cancel";
+      cancel.onclick = () => { editingDishId = null; loadMenu(); };
+      btns.append(save, cancel);
+      row.append(edit, btns);
+      return row;
+    }
+
+    const top = document.createElement("div");
+    top.className = "dish-top";
+    const left = document.createElement("div");
+    left.className = "dish-left";
+    const dot = document.createElement("span");
+    dot.className = "status-dot" + (d.available ? "" : " off");
+    const txt = document.createElement("div");
+    const name = document.createElement("div");
+    name.className = "dish-name" + (d.available ? "" : " off");
+    name.textContent = d.name;
+    const price = document.createElement("div");
+    price.className = "dish-price";
+    price.textContent = "₹" + d.price + (d.available ? " · In stock" : " · Sold out");
+    txt.append(name, price);
+    left.append(dot, txt);
+    top.append(left);
+
+    const btns = document.createElement("div");
+    btns.className = "dish-btns";
+    const togBtn = document.createElement("button");
+    togBtn.className = d.available ? "" : "restore";
+    togBtn.textContent = d.available ? "Sold out" : "Available";
+    togBtn.onclick = async () => {
+      togBtn.disabled = true;
+      await api("/api/owner/menu/" + d.id + "/toggle", { method: "POST" });
+      loadMenu();
+    };
+    const editBtn = document.createElement("button");
+    editBtn.textContent = "Edit";
+    editBtn.onclick = () => { editingDishId = d.id; loadMenu(); };
+    const delBtn = document.createElement("button");
+    delBtn.className = "del";
+    delBtn.textContent = "Delete";
+    delBtn.onclick = async () => {
+      if (!confirm('"' + d.name + '" ko menu se delete karna hai? (Purane bills safe rahenge.)')) return;
+      delBtn.disabled = true;
+      try {
+        await api("/api/owner/menu/" + d.id, { method: "DELETE" });
+        setMsg('"' + d.name + '" menu se delete ho gayi.');
+        await loadMenu();
+      } catch (err) {
+        if (err.message !== "login") setMsg(err.message, true);
+      }
+    };
+    btns.append(togBtn, editBtn, delBtn);
+    row.append(top, btns);
+    return row;
+  }));
+}
+
+async function refreshLive() {
+  await Promise.all([loadClaims(), loadCalls(), loadSummary(), loadTables(), loadBills(), loadFeedback()]);
+}
+
+let ws = null;
+let pingTimer = null;
+let retryDelay = 2000;
+
+function setConn(text, live) {
+  $("connText").textContent = text;
+  $("conn").className = "badge" + (live ? " live" : "");
+}
+
+function connectWS() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(proto + "//" + location.host + "/ws");
+  ws.onopen = () => {
+    retryDelay = 2000;
+    setConn("Live", true);
+    refreshLive().catch(() => {});
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (ws && ws.readyState === 1) ws.send("ping");
+    }, 25000);
+  };
+  ws.onmessage = e => {
+    if (e.data === "pong") return;
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.event === "waiter_call" || msg.event === "waiter_call_done") {
+      loadCalls().catch(() => {});
+    } else if (msg.event === "payment_claim" || msg.event === "payment_claim_updated") {
+      loadClaims().catch(() => {});
+    } else if (msg.event === "feedback_alert" || msg.event === "feedback_updated") {
+      loadFeedback().catch(() => {});
+    } else if (msg.event === "order_created" || msg.event === "order_updated" || msg.event === "bill_paid") {
+      refreshLive().catch(() => {});
+    } else if (msg.event === "menu_updated") {
+      loadMenu().catch(() => {});
+    }
+  };
+  ws.onclose = e => {
+    clearInterval(pingTimer);
+    if (e.code === 1008) { location.href = "/login?next=/owner"; return; }
+    setConn("Reconnecting...", false);
+    setTimeout(connectWS, retryDelay);
+    retryDelay = Math.min(retryDelay * 1.5, 5000);
+  };
+  ws.onerror = () => ws.close();
+}
+
+$("logout").onclick = async () => {
+  await fetch("/api/logout", { method: "POST" });
+  location.href = "/login";
+};
+
+Promise.all([refreshLive(), loadMenu()]).catch(e => {
+  if (e.message !== "login") setMsg("Data load nahi hua. Page refresh karein.", true);
+});
+connectWS();
+setInterval(() => refreshLive().catch(() => {}), 15000);
+</script>
+</body>
+</html>

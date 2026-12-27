@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: #f0ede6;
+    color: #111;
+    margin: 0;
+    padding: 28px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .receipt {
+    width: 100%;
+    max-width: 390px;
+    background: #fff;
+    border: 1px solid #dfd9ce;
+    border-radius: 12px;
+    padding: 24px 22px;
+    box-shadow: 0 12px 32px rgba(28, 25, 23, 0.08);
+  }
+  .center { text-align: center; }
+  h1 { font-size: 21px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { font-size: 12px; color: #444; margin: 2px 0; }
+  .doc-title {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 10px;
+    border: 1px solid #111;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  hr { border: 0; border-top: 1px dashed #666; margin: 14px 0; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; line-height: 1.5; }
+  .meta .right { text-align: right; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 5px 0; text-align: left; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  thead th { border-bottom: 1px solid #111; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .row { display: flex; justify-content: space-between; font-size: 13px; margin: 5px 0; font-variant-numeric: tabular-nums; }
+  .grand {
+    font-size: 17px;
+    font-weight: 700;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1.5px solid #111;
+  }
+  .actions {
+    width: 100%;
+    max-width: 390px;
+    display: flex;
+    gap: 10px;
+  }
+  button, a.btn {
+    flex: 1;
+    text-align: center;
+    text-decoration: none;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #1c1917;
+    background: #1c1917;
+    color: #fff;
+    cursor: pointer;
+  }
+  a.btn { background: #fff; color: #1c1917; border-color: #cfc8bc; }
+  .actions { width: 100%; max-width: 390px; display: flex; gap: 10px; }
+  .wa-box { width: 100%; max-width: 390px; display: flex; gap: 8px; }
+  .wa-box input { flex: 1; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; padding: 10px 12px; border: 1px solid #cfc8bc; border-radius: 10px; background: #fff; }
+  .wa-box button { flex: 0 0 auto; background: #166534; border-color: #166534; padding: 10px 14px; }
+  @media print {
+    body { background: #fff; padding: 0; display: block; }
+    .receipt { box-shadow: none; border: 0; border-radius: 0; max-width: none; padding: 0; }
+    .actions, .wa-box { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="receipt" id="content">Loading...</div>
+<div class="wa-box">
+  <input id="waPhone" type="tel" maxlength="15" placeholder="Customer WhatsApp no. (optional)">
+  <button type="button" id="waBtn" disabled>WhatsApp Bill</button>
+</div>
+<div class="actions">
+  <a class="btn" href="/owner">← Owner page</a>
+  <button onclick="window.print()">Print Bill</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const billId = location.pathname.split("/").pop();
+
+function fmtRs(paise) {
+  return "₹" + (paise / 100).toFixed(2);
+}
+
+function addLine(parent, label, value, cls = "row") {
+  const div = document.createElement("div");
+  div.className = cls;
+  const s1 = document.createElement("span");
+  s1.textContent = label;
+  const s2 = document.createElement("span");
+  s2.textContent = value;
+  div.append(s1, s2);
+  parent.append(div);
+}
+
+async function load() {
+  const res = await fetch("/api/owner/bills/" + encodeURIComponent(billId));
+  if (res.status === 401) { location.href = "/login?next=/owner"; return; }
+  if (!res.ok) { $("content").textContent = "Bill nahi mila."; return; }
+  const b = await res.json();
+  document.title = b.bill_no + " - " + b.restaurant_name;
+
+  const root = document.createElement("div");
+
+  const header = document.createElement("div");
+  header.className = "center";
+  const h1 = document.createElement("h1");
+  h1.textContent = b.restaurant_name;
+  header.append(h1);
+  if (b.gstin) {
+    const g = document.createElement("div");
+    g.className = "sub";
+    g.textContent = "GSTIN: " + b.gstin;
+    header.append(g);
+  }
+  const title = document.createElement("div");
+  title.className = "doc-title";
+  title.textContent = b.title;
+  header.append(title);
+  root.append(header, document.createElement("hr"));
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const entries = [
+    ["Bill: " + b.bill_no, ""],
+    ["Table: " + b.table_no, "right"],
+    [b.created_at, ""],
+    ["Pay: " + b.method.toUpperCase(), "right"]
+  ];
+  if (b.utr) entries.push(["UTR: " + b.utr, ""]);
+  for (const [txt, cls] of entries) {
+    const d = document.createElement("div");
+    if (cls) d.className = cls;
+    d.textContent = txt;
+    meta.append(d);
+  }
+  root.append(meta, document.createElement("hr"));
+
+  const table = document.createElement("table");
+  const thead = document.createElement("thead");
+  const hr = document.createElement("tr");
+  for (const [label, cls] of [["Item", ""], ["Qty", "num"], ["Rate", "num"], ["Amt", "num"]]) {
+    const th = document.createElement("th");
+    th.textContent = label;
+    if (cls) th.className = cls;
+    hr.append(th);
+  }
+  thead.append(hr);
+  const tbody = document.createElement("tbody");
+  for (const l of b.lines) {
+    const tr = document.createElement("tr");
+    const tdN = document.createElement("td");
+    tdN.textContent = l.name;
+    const tdQ = document.createElement("td");
+    tdQ.className = "num";
+    tdQ.textContent = String(l.qty);
+    const tdR = document.createElement("td");
+    tdR.className = "num";
+    tdR.textContent = String(l.price);
+    const tdA = document.createElement("td");
+    tdA.className = "num";
+    tdA.textContent = (l.amount).toFixed(2);
+    tr.append(tdN, tdQ, tdR, tdA);
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+  root.append(table, document.createElement("hr"));
+
+  addLine(root, "Subtotal", fmtRs(b.subtotal_paise));
+  if (b.gst_percent > 0) {
+    const half = (b.gst_percent / 2).toString();
+    addLine(root, "CGST (" + half + "%)", fmtRs(b.cgst_paise));
+    addLine(root, "SGST (" + half + "%)", fmtRs(b.sgst_paise));
+  }
+  addLine(root, "TOTAL", fmtRs(b.total_paise), "row grand");
+  root.append(document.createElement("hr"));
+
+  const foot = document.createElement("div");
+  foot.className = "center sub";
+  foot.textContent = "Thank you! Visit again.";
+  root.append(foot);
+
+  $("content").replaceChildren(root);
+
+  $("waBtn").disabled = false;
+  $("waBtn").onclick = () => {
+    const lines = [
+      "*" + b.restaurant_name + "*",
+      b.title + " · " + b.bill_no,
+      "Table: " + b.table_no + " | " + b.created_at,
+      "Payment: " + b.method.toUpperCase() + (b.utr ? " (UTR: " + b.utr + ")" : ""),
+      "--------------------",
+      ...b.lines.map(l => l.qty + " x " + l.name + " = ₹" + Number(l.amount).toFixed(2)),
+      "--------------------",
+      "Subtotal: " + fmtRs(b.subtotal_paise),
+    ];
+    if (b.gst_percent > 0) {
+      const half = (b.gst_percent / 2).toString();
+      lines.push("CGST (" + half + "%): " + fmtRs(b.cgst_paise));
+      lines.push("SGST (" + half + "%): " + fmtRs(b.sgst_paise));
+    }
+    lines.push("*Total: " + fmtRs(b.total_paise) + "*");
+    lines.push("Thank you! Visit again.");
+    const digits = $("waPhone").value.replace(/\D+/g, "");
+    let wa = "https://wa.me/";
+    if (digits.length === 10) wa += "91" + digits;
+    else if (digits.length === 12 && digits.startsWith("91")) wa += digits;
+    else if (digits.length > 0) { alert("10-digit mobile number sahi se daalein."); return; }
+    wa += "?text=" + encodeURIComponent(lines.join("\n"));
+    window.open(wa, "_blank", "noopener");
+  };
+}
+
+load().catch(() => { $("content").textContent = "Bill load nahi hua."; });
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Secrets & local config (NEVER commit!)
+config.py
+.env
+.env.*
+!.env.example
+
+# Database & backups
+orders.db
+orders.db-*
+backups/
+
+# Python / virtualenv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs / OS junk
+*.log
+.DS_Store
+Thumbs.db

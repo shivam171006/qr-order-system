@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: apna-restaurant-qr
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SECRET_KEY
+        generateValue: true
+      - key: KITCHEN_PASSWORD
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: TABLES
+        value: "10"
+      - key: RESTAURANT_NAME
+        value: Apna Restaurant
+      - key: GST_PERCENT
+        value: "5"
+      - key: GSTIN
+        sync: false
+      - key: UPI_ID
+        sync: false
+      - key: UPI_NAME
+        value: Apna Restaurant
+      - key: GOOGLE_REVIEW_URL
+        sync: false
+      - key: HTTPS_ONLY
+        value: "true"
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      # Note: Free tier disk ephemeral hota hai. Persistent orders ke liye paid disk mount karein
+      # ya Railway Volume / VPS par deploy karein aur DB_PATH=/data/orders.db set karein.
+      - key: DB_PATH
+        value: orders.db

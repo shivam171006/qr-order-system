@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen Display</title>
+<style>
+  :root {
+    --bg: #f3f0e8;
+    --surface: #ffffff;
+    --dark: #1c1917;
+    --ink: #1c1917;
+    --muted: #6b645b;
+    --border: #e2dcd0;
+    --accent: #1b5e3c;
+    --accent-dark: #154a2f;
+    --accent-soft: #e8f3ec;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-border: #f59e0b;
+    --danger: #be123c;
+    --danger-bg: #fff1f2;
+    --danger-border: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    margin: 0;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--dark);
+    color: #fff;
+    padding: 12px 20px;
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.16);
+  }
+  .header-inner {
+    max-width: 1280px;
+    margin: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #d97706;
+    display: grid;
+    place-items: center;
+  }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .stats { display: flex; gap: 8px; margin-top: 2px; font-size: 12px; color: #d6d3d1; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.18);
+    color: #fde68a;
+  }
+  .badge .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f59e0b;
+  }
+  .badge.live { background: rgba(34, 197, 94, 0.18); color: #bbf7d0; }
+  .badge.live .dot { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  .hdr-btn {
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .hdr-btn:hover { background: rgba(255, 255, 255, 0.16); }
+  .hdr-btn.on { background: #1b5e3c; border-color: #22c55e; }
+  main { max-width: 1280px; margin: auto; padding: 20px; }
+  .section-title {
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  .section-title.danger { color: var(--danger); }
+  #callsSection { margin-bottom: 22px; }
+  .calls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px;
+  }
+  .call {
+    background: var(--danger-bg);
+    border: 2px solid var(--danger-border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 4px 14px rgba(190, 18, 60, 0.1);
+  }
+  .call-main { display: flex; flex-direction: column; gap: 3px; }
+  .call-title { font-size: 17px; font-weight: 800; color: #881337; }
+  .call-meta { font-size: 13px; color: #9f1239; font-weight: 500; }
+  .call button {
+    border: 0;
+    border-radius: 10px;
+    background: var(--danger);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 9px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .orders-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .order {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 6px solid var(--accent);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 4px 18px rgba(28, 25, 23, 0.06);
+  }
+  .order.cooking {
+    background: var(--amber-bg);
+    border-color: #fcd34d;
+    border-top-color: var(--amber-border);
+  }
+  .order-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .table-num { font-size: 22px; font-weight: 800; line-height: 1.1; }
+  .order-id { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .pills { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .status-pill {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .order.cooking .status-pill { background: #fde68a; color: #92400e; }
+  .elapsed { font-size: 12px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .items { list-style: none; margin: 0; padding: 0; border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border); }
+  .items li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 9px 0;
+    font-size: 18px;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  }
+  .items li:last-child { border-bottom: 0; }
+  .qty {
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    height: 28px;
+    border-radius: 8px;
+    background: #f3f0e8;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .order.cooking .qty { background: #fef3c7; color: #92400e; }
+  .note {
+    background: #fff7ed;
+    border-left: 4px solid #ea580c;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #9a3412;
+  }
+  .btn-row { display: flex; gap: 8px; margin-top: auto; }
+  .act-btn {
+    flex: 1;
+    border: 0;
+    border-radius: 12px;
+    padding: 13px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #fff;
+    background: var(--accent);
+    box-shadow: 0 4px 10px rgba(27, 94, 60, 0.22);
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  .order.cooking .act-btn { background: var(--amber); box-shadow: 0 4px 10px rgba(180, 83, 9, 0.22); }
+  .act-btn:active { transform: scale(0.98); }
+  .act-btn:disabled { opacity: 0.6; cursor: wait; }
+  .cancel-btn {
+    border: 1.5px solid var(--danger-border);
+    background: #fff;
+    color: var(--danger);
+    border-radius: 12px;
+    padding: 13px 14px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .cancel-btn:disabled { opacity: 0.5; cursor: wait; }
+  #msg {
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 16px;
+    padding: 40px 20px;
+    font-size: 16px;
+    font-weight: 500;
+    margin: 0;
+  }
+  #msg[hidden] { display: none; }
+  #msg.err { color: var(--danger); border-color: var(--danger-border); background: var(--danger-bg); }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4-2 5-2 8a4 4 0 0 0 8 0c0-3-3-4-2-8"/><path d="M6 14h12v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z"/></svg>
+      </div>
+      <div>
+        <h1>Kitchen Display</h1>
+        <div class="stats" id="stats">0 new · 0 cooking · 0 calls</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span id="conn" class="badge"><span class="dot"></span><span id="connText">Connecting...</span></span>
+      <button id="sound" class="hdr-btn">Sound: OFF</button>
+      <button id="logout" class="hdr-btn">Logout</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="callsSection" hidden>
+    <h2 class="section-title danger">Urgent Waiter Calls</h2>
+    <div id="calls" class="calls-grid"></div>
+  </section>
+
+  <h2 class="section-title">Active Orders</h2>
+  <p id="msg" hidden></p>
+  <div id="list" class="orders-grid"></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const LABEL = { new: "Start cooking", cooking: "Mark served" };
+const REASON_LABEL = { waiter: "Call waiter", water: "Paani (Water)", bill: "Bill please" };
+
+let soundOn = false;
+let audioCtx = null;
+let lastOrders = [];
+let lastCalls = [];
+
+function updateStats() {
+  const nNew = lastOrders.filter(o => o.status === "new").length;
+  const nCook = lastOrders.filter(o => o.status === "cooking").length;
+  $("stats").textContent = nNew + " new · " + nCook + " cooking · " + lastCalls.length + " calls";
+}
+
+function fmtElapsed(ts) {
+  const parsed = new Date(ts.replace(" ", "T"));
+  if (isNaN(parsed)) return ts.slice(11, 16);
+  const mins = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 60000));
+  if (mins < 1) return "Just now";
+  if (mins < 60) return mins + "m ago";
+  return Math.floor(mins / 60) + "h " + (mins % 60) + "m";
+}
+
+function beep(freq = 880, ms = 180) {
+  if (!soundOn || !audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = freq;
+    gain.gain.value = 0.12;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + ms / 1000);
+  } catch {}
+}
+
+$("sound").onclick = () => {
+  soundOn = !soundOn;
+  if (soundOn && !audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (soundOn && audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  $("sound").textContent = "Sound: " + (soundOn ? "ON" : "OFF");
+  $("sound").classList.toggle("on", soundOn);
+  if (soundOn) beep(660, 100);
+};
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  if (res.status === 401) { location.href = "/login?next=/kitchen"; throw new Error("login"); }
+  if (!res.ok) throw new Error("fail");
+  return res.json();
+}
+
+async function loadCalls() {
+  const calls = await api("/api/waiter-calls");
+  lastCalls = calls;
+  updateStats();
+  $("callsSection").hidden = calls.length === 0;
+  $("calls").replaceChildren(...calls.map(c => {
+    const row = document.createElement("div");
+    row.className = "call";
+    const main = document.createElement("div");
+    main.className = "call-main";
+    const title = document.createElement("div");
+    title.className = "call-title";
+    title.textContent = "Table " + c.table_no + " · " + (REASON_LABEL[c.reason] || c.reason);
+    const meta = document.createElement("div");
+    meta.className = "call-meta";
+    meta.textContent = c.created_at.slice(11, 16) + " · " + fmtElapsed(c.created_at);
+    main.append(title, meta);
+    const btn = document.createElement("button");
+    btn.textContent = "Done";
+    btn.onclick = async () => {
+      btn.disabled = true;
+      await api("/api/waiter-calls/" + c.id + "/done", { method: "POST" }).catch(() => {});
+      loadCalls().catch(() => {});
+    };
+    row.append(main, btn);
+    return row;
+  }));
+}
+
+async function loadOrders() {
+  const orders = await api("/api/orders");
+  lastOrders = orders;
+  updateStats();
+  $("msg").className = "";
+  $("msg").hidden = orders.length > 0;
+  if (!orders.length) $("msg").textContent = "Abhi koi active order nahi hai. Naye orders turant yahan dikhenge.";
+  $("list").replaceChildren(...orders.map(o => {
+    const box = document.createElement("div");
+    box.className = "order " + o.status;
+
+    const head = document.createElement("div");
+    head.className = "order-head";
+    const left = document.createElement("div");
+    const tbl = document.createElement("div");
+    tbl.className = "table-num";
+    tbl.textContent = "Table " + o.table_no;
+    const oid = document.createElement("div");
+    oid.className = "order-id";
+    oid.textContent = "Order #" + o.id;
+    left.append(tbl, oid);
+
+    const pills = document.createElement("div");
+    pills.className = "pills";
+    const sp = document.createElement("span");
+    sp.className = "status-pill";
+    sp.textContent = o.status === "cooking" ? "Cooking" : "New";
+    const el = document.createElement("span");
+    el.className = "elapsed";
+    el.dataset.ts = o.created_at;
+    el.textContent = fmtElapsed(o.created_at);
+    pills.append(sp, el);
+    head.append(left, pills);
+
+    const ul = document.createElement("ul");
+    ul.className = "items";
+    for (const i of o.items) {
+      const li = document.createElement("li");
+      const q = document.createElement("span");
+      q.className = "qty";
+      q.textContent = i.qty + "×";
+      const nm = document.createElement("span");
+      nm.textContent = i.name;
+      li.append(q, nm);
+      ul.append(li);
+    }
+
+    box.append(head, ul);
+    if (o.note) {
+      const note = document.createElement("div");
+      note.className = "note";
+      note.textContent = "Note: " + o.note;
+      box.append(note);
+    }
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "btn-row";
+    const btn = document.createElement("button");
+    btn.className = "act-btn";
+    btn.textContent = LABEL[o.status];
+    btn.onclick = async () => {
+      btn.disabled = true;
+      await api("/api/orders/" + o.id + "/advance", { method: "POST" }).catch(() => {});
+      loadOrders().catch(() => {});
+    };
+    const cancelBtn = document.createElement("button");
+    cancelBtn.className = "cancel-btn";
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.onclick = async () => {
+      const reason = prompt("Order #" + o.id + " cancel karna hai? Reason (optional):", "");
+      if (reason === null) return;
+      cancelBtn.disabled = true;
+      btn.disabled = true;
+      await api("/api/orders/" + o.id + "/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason })
+      }).catch(() => {});
+      loadOrders().catch(() => {});
+    };
+    btnRow.append(btn, cancelBtn);
+    box.append(btnRow);
+    return box;
+  }));
+}
+
+async function loadAll() {
+  try {
+    await Promise.all([loadCalls(), loadOrders()]);
+  } catch (e) {
+    if (e.message !== "login") {
+      $("msg").hidden = false;
+      $("msg").className = "err";
+      $("msg").textContent = "Server se connection nahi ho raha!";
+    }
+  }
+}
+
+let ws = null;
+let pingTimer = null;
+let retryDelay = 2000;
+
+function setConn(text, live) {
+  $("connText").textContent = text;
+  $("conn").className = "badge" + (live ? " live" : "");
+}
+
+function connectWS() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(proto + "//" + location.host + "/ws");
+  ws.onopen = () => {
+    retryDelay = 2000;
+    setConn("Live", true);
+    loadAll();
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (ws && ws.readyState === 1) ws.send("ping");
+    }, 25000);
+  };
+  ws.onmessage = e => {
+    if (e.data === "pong") return;
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.event === "order_created") {
+      beep(880, 180);
+      loadOrders().catch(() => {});
+    } else if (msg.event === "order_updated") {
+      loadOrders().catch(() => {});
+    } else if (msg.event === "waiter_call") {
+      beep(1100, 260);
+      loadCalls().catch(() => {});
+    } else if (msg.event === "waiter_call_done") {
+      loadCalls().catch(() => {});
+    }
+  };
+  ws.onclose = e => {
+    clearInterval(pingTimer);
+    if (e.code === 1008) { location.href = "/login?next=/kitchen"; return; }
+    setConn("Reconnecting...", false);
+    setTimeout(connectWS, retryDelay);
+    retryDelay = Math.min(retryDelay * 1.5, 5000);
+  };
+  ws.onerror = () => ws.close();
+}
+
+$("logout").onclick = async () => {
+  await fetch("/api/logout", { method: "POST" });
+  location.href = "/login";
+};
+
+loadAll();
+connectWS();
+setInterval(loadAll, 15000);
+setInterval(() => {
+  document.querySelectorAll(".elapsed[data-ts]").forEach(el => {
+    el.textContent = fmtElapsed(el.dataset.ts);
+  });
+}, 30000);
+</script>
+</body>
+</html>
