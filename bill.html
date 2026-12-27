@@ -150,6 +150,7 @@ async function load() {
     ["Pay: " + b.method.toUpperCase(), "right"]
   ];
   if (b.utr) entries.push(["UTR: " + b.utr, ""]);
+  if (b.customer_name) entries.push(["Guest: " + b.customer_name, b.utr ? "right" : ""]);
   for (const [txt, cls] of entries) {
     const d = document.createElement("div");
     if (cls) d.className = cls;
@@ -199,7 +200,9 @@ async function load() {
 
   const foot = document.createElement("div");
   foot.className = "center sub";
-  foot.textContent = "Thank you! Visit again.";
+  foot.textContent = b.customer_name
+    ? ("Thank you, " + b.customer_name + "! Phir milte hain 🙏")
+    : "Thank you! Visit again.";
   root.append(foot);
 
   $("content").replaceChildren(root);
@@ -210,19 +213,22 @@ async function load() {
       "*" + b.restaurant_name + "*",
       b.title + " · " + b.bill_no,
       "Table: " + b.table_no + " | " + b.created_at,
+    ];
+    if (b.customer_name) lines.push("Guest: " + b.customer_name);
+    lines.push(
       "Payment: " + b.method.toUpperCase() + (b.utr ? " (UTR: " + b.utr + ")" : ""),
       "--------------------",
       ...b.lines.map(l => l.qty + " x " + l.name + " = ₹" + Number(l.amount).toFixed(2)),
       "--------------------",
-      "Subtotal: " + fmtRs(b.subtotal_paise),
-    ];
+      "Subtotal: " + fmtRs(b.subtotal_paise)
+    );
     if (b.gst_percent > 0) {
       const half = (b.gst_percent / 2).toString();
       lines.push("CGST (" + half + "%): " + fmtRs(b.cgst_paise));
       lines.push("SGST (" + half + "%): " + fmtRs(b.sgst_paise));
     }
     lines.push("*Total: " + fmtRs(b.total_paise) + "*");
-    lines.push("Thank you! Visit again.");
+    lines.push(b.customer_name ? ("Thank you, " + b.customer_name + "! Phir milte hain 🙏") : "Thank you! Visit again.");
     const digits = $("waPhone").value.replace(/\D+/g, "");
     let wa = "https://wa.me/";
     if (digits.length === 10) wa += "91" + digits;

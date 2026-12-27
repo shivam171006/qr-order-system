@@ -393,7 +393,7 @@ async function loadOrders() {
     tbl.textContent = "Table " + o.table_no;
     const oid = document.createElement("div");
     oid.className = "order-id";
-    oid.textContent = "Order #" + o.id;
+    oid.textContent = "Order #" + o.id + (o.customer_name ? " · " + o.customer_name : "");
     left.append(tbl, oid);
 
     const pills = document.createElement("div");

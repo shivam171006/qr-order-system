@@ -210,6 +210,38 @@
     color: var(--muted);
     margin-bottom: 6px;
   }
+  .guest-card {
+    margin-bottom: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: var(--shadow);
+  }
+  .guest-card[hidden] { display: none; }
+  .guest-card label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .guest-greet { font-size: 12px; font-weight: 600; color: var(--accent-dark); margin: 6px 0 0; }
+  .quick-notes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip {
+    border: 1px solid var(--border);
+    background: #faf9f6;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-dark); }
+  .chip:disabled { opacity: 0.5; cursor: not-allowed; }
   textarea, .utr-input {
     width: 100%;
     border: 1px solid var(--border);
@@ -494,6 +526,12 @@
     <button type="button" class="bb-btn" id="openBill">View &amp; Pay UPI</button>
   </div>
 
+  <div class="guest-card" id="guestCard" hidden>
+    <label for="customerName">Aapka naam / आपका नाम (optional — बिल पर आपका नाम आएगा)</label>
+    <input id="customerName" class="utr-input" type="text" maxlength="60" placeholder="जैसे: राहुल शर्मा / Rahul" autocomplete="name">
+    <p class="guest-greet" id="guestGreet" hidden></p>
+  </div>
+
   <div class="section-head">
     <h2>Dishes</h2>
     <span id="dishCount"></span>
@@ -501,8 +539,18 @@
   <div id="menu" class="menu-list"></div>
 
   <div class="note-card">
-    <label for="note">Kitchen note (optional)</label>
-    <textarea id="note" maxlength="200" placeholder="e.g. Less spicy, no onion, extra chutney..."></textarea>
+    <label for="note">Kitchen request / किचन के लिए नोट (optional)</label>
+    <div class="quick-notes" id="quickNotes">
+      <button type="button" class="chip" data-note="प्याज नहीं डालना">प्याज नहीं डालना</button>
+      <button type="button" class="chip" data-note="लहसुन नहीं डालना">लहसुन नहीं डालना</button>
+      <button type="button" class="chip" data-note="चटनी ज्यादा डालना">चटनी ज्यादा डालना</button>
+      <button type="button" class="chip" data-note="कम तीखा">कम तीखा</button>
+      <button type="button" class="chip" data-note="ज्यादा तीखा">ज्यादा तीखा</button>
+      <button type="button" class="chip" data-note="कम तेल / घी">कम तेल / घी</button>
+      <button type="button" class="chip" data-note="बिना मिर्ची">बिना मिर्ची</button>
+      <button type="button" class="chip" data-note="अच्छे से पकाना">अच्छे से पकाना</button>
+    </div>
+    <textarea id="note" maxlength="200" placeholder="जैसे: प्याज नहीं डालना, चटनी ज्यादा डालना, कम तीखा..."></textarea>
   </div>
 
   <section class="help">
@@ -583,6 +631,47 @@ const CALL_LABEL = {
 const qtyMap = {};
 const priceMap = {};
 let validQR = false;
+const noteChips = [...document.querySelectorAll("[data-note]")];
+
+function syncNoteChips() {
+  const txt = $("note").value;
+  noteChips.forEach(c => c.classList.toggle("active", txt.includes(c.dataset.note)));
+}
+
+noteChips.forEach(c => {
+  c.onclick = () => {
+    const phrase = c.dataset.note;
+    const parts = $("note").value.split(",").map(s => s.trim()).filter(Boolean);
+    const idx = parts.indexOf(phrase);
+    if (idx >= 0) {
+      parts.splice(idx, 1);
+    } else {
+      const next = [...parts, phrase].join(", ");
+      if (next.length > 200) { showMsg("Note limit (200 chars) poori ho gayi hai.", true); return; }
+      parts.push(phrase);
+    }
+    $("note").value = parts.join(", ");
+    syncNoteChips();
+  };
+});
+$("note").addEventListener("input", syncNoteChips);
+
+function updateGuestGreet() {
+  const nm = ($("customerName").value || "").trim();
+  $("guestGreet").hidden = !nm;
+  if (nm) $("guestGreet").textContent = "नमस्ते, " + nm + "! आपके बिल पर \"Thank you, " + nm + "\" आएगा।";
+}
+
+function guestStorageKey() {
+  return "qr_guest_t" + table;
+}
+
+$("customerName").addEventListener("input", () => {
+  updateGuestGreet();
+  if (validQR) {
+    try { localStorage.setItem(guestStorageKey(), $("customerName").value.trim()); } catch {}
+  }
+});
 
 function fmtRs(paise) {
   return "₹" + (paise / 100).toFixed(2);
@@ -906,12 +995,20 @@ async function load() {
   validQR = Boolean(table && token);
   if (validQR) {
     $("tableBadge").textContent = "Table " + table;
+    $("guestCard").hidden = false;
+    try {
+      const saved = localStorage.getItem(guestStorageKey()) || "";
+      if (saved) $("customerName").value = saved;
+    } catch {}
+    updateGuestGreet();
   } else {
     $("tableBadge").textContent = "Preview";
+    $("guestCard").hidden = true;
     showMsg("Menu Preview Mode — Order dene, waiter bulane, ya pay karne ke liye apne table ka QR code scan karein.", "info");
     $("btn").disabled = true;
     $("btn").textContent = "Scan Table QR";
     callBtns.forEach(b => b.disabled = true);
+    noteChips.forEach(c => c.disabled = true);
     document.querySelectorAll("[data-star]").forEach(s => s.disabled = true);
   }
 
@@ -977,23 +1074,28 @@ $("btn").onclick = async () => {
   $("btn").disabled = true;
   $("btn").textContent = "Sending...";
   try {
+    const customer_name = ($("customerName").value || "").trim();
     const res = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ table_no: table, token, items, note: $("note").value })
+      body: JSON.stringify({ table_no: table, token, items, note: $("note").value, customer_name })
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(typeof err.detail === "string" ? err.detail : "");
     }
     const data = await res.json();
-    showMsg("✓ Order #" + data.order_id + " kitchen me bhej diya gaya! Total ₹" + data.total);
+    const nm = data.customer_name || customer_name;
+    showMsg(nm
+      ? "✓ धन्यवाद " + nm + "! Order #" + data.order_id + " kitchen me bhej diya gaya. Total ₹" + data.total
+      : "✓ Order #" + data.order_id + " kitchen me bhej diya gaya! Total ₹" + data.total);
     for (const id of Object.keys(qtyMap)) qtyMap[id] = 0;
     document.querySelectorAll("[data-dish-id]").forEach(row => {
       const id = Number(row.dataset.dishId);
       renderDishControl(row, { id, price: priceMap[id] });
     });
     $("note").value = "";
+    syncNoteChips();
     fetchBill().catch(() => {});
   } catch (e) {
     showMsg(e.message || "Order nahi gaya. Dobara try karein ya waiter ko bulayein.", true);

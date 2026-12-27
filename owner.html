@@ -582,7 +582,7 @@ async function loadTables() {
     const titleWrap = document.createElement("span");
     const title = document.createElement("span");
     title.className = "tbl-title";
-    title.textContent = "Table " + t.table_no;
+    title.textContent = "Table " + t.table_no + (t.customer_name ? " · " + t.customer_name : "");
     const ids = document.createElement("span");
     ids.className = "tbl-ids";
     ids.textContent = t.order_ids.map(id => "#" + id).join(", ");
@@ -688,19 +688,22 @@ function buildWhatsAppBillText(b) {
     "*" + b.restaurant_name + "*",
     b.title + " · " + b.bill_no,
     "Table: " + b.table_no + " | " + b.created_at,
+  ];
+  if (b.customer_name) lines.push("Guest: " + b.customer_name);
+  lines.push(
     "Payment: " + b.method.toUpperCase() + (b.utr ? " (UTR: " + b.utr + ")" : ""),
     "--------------------",
     ...b.lines.map(l => l.qty + " x " + l.name + " = ₹" + Number(l.amount).toFixed(2)),
     "--------------------",
-    "Subtotal: " + fmtRs(b.subtotal_paise),
-  ];
+    "Subtotal: " + fmtRs(b.subtotal_paise)
+  );
   if (b.gst_percent > 0) {
     const half = (b.gst_percent / 2).toString();
     lines.push("CGST (" + half + "%): " + fmtRs(b.cgst_paise));
     lines.push("SGST (" + half + "%): " + fmtRs(b.sgst_paise));
   }
   lines.push("*Total: " + fmtRs(b.total_paise) + "*");
-  lines.push("Thank you! Visit again.");
+  lines.push(b.customer_name ? ("Thank you, " + b.customer_name + "! Phir milte hain 🙏") : "Thank you! Visit again.");
   return lines.join("\n");
 }
 
@@ -799,7 +802,7 @@ async function loadBills() {
     no.className = "bill-no";
     no.textContent = b.bill_no;
     const tbl = document.createElement("span");
-    tbl.textContent = "Table " + b.table_no + " · " + b.created_at.slice(11, 16);
+    tbl.textContent = "Table " + b.table_no + (b.customer_name ? " · " + b.customer_name : "") + " · " + b.created_at.slice(11, 16);
     const m = document.createElement("span");
     m.className = "method-tag";
     m.textContent = b.method.toUpperCase();

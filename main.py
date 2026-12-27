@@ -141,6 +141,8 @@ def init_db():
             con.execute("ALTER TABLE orders ADD COLUMN bill_id INTEGER")
         if "cancel_reason" not in cols:
             con.execute("ALTER TABLE orders ADD COLUMN cancel_reason TEXT NOT NULL DEFAULT ''")
+        if "customer_name" not in cols:
+            con.execute("ALTER TABLE orders ADD COLUMN customer_name TEXT NOT NULL DEFAULT ''")
 
         con.execute(
             """CREATE TABLE IF NOT EXISTS menu (
@@ -171,6 +173,8 @@ def init_db():
         bill_cols = {r["name"] for r in con.execute("PRAGMA table_info(bills)").fetchall()}
         if "utr" not in bill_cols:
             con.execute("ALTER TABLE bills ADD COLUMN utr TEXT NOT NULL DEFAULT ''")
+        if "customer_name" not in bill_cols:
+            con.execute("ALTER TABLE bills ADD COLUMN customer_name TEXT NOT NULL DEFAULT ''")
 
         con.execute(
             """CREATE TABLE IF NOT EXISTS waiter_calls (
@@ -382,6 +386,19 @@ def clean_phone(raw: str) -> str:
     raise HTTPException(400, "Mobile number 10 digits ka hona chahiye (ya khaali chhodein).")
 
 
+def clean_customer_name(raw: str) -> str:
+    val = re.sub(r"\s+", " ", (raw or "").strip())
+    return val[:60]
+
+
+def latest_customer_name(rows) -> str:
+    for r in reversed(rows):
+        name = (r["customer_name"] if "customer_name" in r.keys() else "") or ""
+        if name.strip():
+            return name.strip()
+    return ""
+
+
 def settle_orders_tx(con, table_no: int, order_ids: list[int], method: str, utr: str = "", claim_id: int | None = None, expected_paise: int | None = None):
     placeholders = ",".join("?" for _ in order_ids)
     rows = con.execute(
@@ -394,6 +411,7 @@ def settle_orders_tx(con, table_no: int, order_ids: list[int], method: str, utr:
             "Kuch orders pehle hi paid/cancel ho chuke hain ya badal gaye hain. Page refresh karein.",
         )
     lines, subtotal_rupees = merge_lines(rows)
+    guest_name = latest_customer_name(rows)
     amounts = bill_amounts(subtotal_rupees)
     if expected_paise is not None and amounts["total_paise"] != expected_paise:
         raise HTTPException(409, "Bill amount badal gaya hai. Page refresh karein.")
@@ -405,8 +423,8 @@ def settle_orders_tx(con, table_no: int, order_ids: list[int], method: str, utr:
         raise HTTPException(409, "Bill pehle hi ban chuka hai. Page refresh karein.")
     cur = con.execute(
         """INSERT INTO bills
-           (table_no, lines, subtotal_paise, cgst_paise, sgst_paise, total_paise, gst_percent, method, utr)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           (table_no, lines, subtotal_paise, cgst_paise, sgst_paise, total_paise, gst_percent, method, utr, customer_name)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             table_no,
             json.dumps(lines),
@@ -417,6 +435,7 @@ def settle_orders_tx(con, table_no: int, order_ids: list[int], method: str, utr:
             amounts["gst_percent"],
             method,
             utr,
+            guest_name,
         ),
     )
     new_bill_id = cur.lastrowid
@@ -456,6 +475,7 @@ class Order(BaseModel):
     token: str = Field(max_length=64)
     items: list[Item] = Field(min_length=1, max_length=30)
     note: str = Field(default="", max_length=200)
+    customer_name: str = Field(default="", max_length=60)
 
 
 class WaiterCall(BaseModel):
@@ -605,6 +625,8 @@ def get_menu():
 @app.post("/api/orders")
 async def create_order(order: Order):
     verify_table(order.table_no, order.token)
+    customer_name = clean_customer_name(order.customer_name)
+    note = order.note.strip()
     lines, total = [], 0
     with db() as con:
         for item in order.items:
@@ -614,12 +636,12 @@ async def create_order(order: Order):
             lines.append({"name": dish["name"], "qty": item.qty, "price": dish["price"]})
             total += dish["price"] * item.qty
         cur = con.execute(
-            "INSERT INTO orders (table_no, items, note, total) VALUES (?, ?, ?, ?)",
-            (order.table_no, json.dumps(lines), order.note, total),
+            "INSERT INTO orders (table_no, items, note, total, customer_name) VALUES (?, ?, ?, ?, ?)",
+            (order.table_no, json.dumps(lines), note, total, customer_name),
         )
         order_id = cur.lastrowid
     await hub.broadcast("order_created", {"order_id": order_id, "table_no": order.table_no})
-    return {"order_id": order_id, "total": total}
+    return {"order_id": order_id, "total": total, "customer_name": customer_name}
 
 
 @app.post("/api/waiter-call")
@@ -688,6 +710,7 @@ def customer_table_bill(table_no: int, token: str):
         "has_bill": True,
         "restaurant_name": RESTAURANT_NAME,
         "table_no": table_no,
+        "customer_name": latest_customer_name(rows),
         "order_ids": [r["id"] for r in rows],
         "lines": lines,
         **amounts,
@@ -1117,6 +1140,7 @@ def owner_tables(request: Request):
         result.append(
             {
                 "table_no": table_no,
+                "customer_name": latest_customer_name(t_rows),
                 "order_ids": [r["id"] for r in t_rows],
                 "orders": [
                     {"id": r["id"], "status": r["status"], "total": int(r["total"])}
@@ -1161,7 +1185,7 @@ def owner_bills(request: Request):
     require(request, ("owner",))
     with db() as con:
         rows = con.execute(
-            """SELECT id, table_no, total_paise, method, utr, created_at
+            """SELECT id, table_no, total_paise, method, utr, customer_name, created_at
                FROM bills
                WHERE date(created_at) = date('now', 'localtime')
                ORDER BY id DESC"""
@@ -1191,6 +1215,7 @@ def get_bill(bill_id: int, request: Request):
         "gst_percent": row["gst_percent"],
         "method": row["method"],
         "utr": row["utr"],
+        "customer_name": row["customer_name"] or "",
         "created_at": row["created_at"],
     }
 
