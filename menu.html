@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Menu</title>
+<meta name="theme-color" content="#1c1917">
+<meta property="og:title" content="Apna Restaurant — Smart QR Menu">
+<meta property="og:description" content="Menu dekhein, table QR scan karke order karein, aur zero-fee UPI se pay karein.">
+<title>Apna Restaurant — Menu</title>
 <style>
   :root {
     --bg: #f6f4ef;
@@ -79,7 +82,11 @@
     line-height: 1.45;
   }
   #msg.show { display: block; background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #b7dec6; }
+  #msg.info { display: block; background: var(--warn-soft); color: #92400e; border: 1px solid #fcd34d; }
   #msg.err { display: block; background: var(--danger-soft); color: var(--danger); border: 1px solid #fecdd3; }
+  .browse-links { margin-top: 16px; text-align: center; font-size: 13px; color: var(--muted); }
+  .browse-links a { color: var(--accent-dark); font-weight: 700; text-decoration: none; }
+  .browse-links a:hover { text-decoration: underline; }
   .bill-banner {
     display: none;
     background: var(--surface);
@@ -533,6 +540,10 @@
     </div>
     <div id="fbMsg"></div>
   </section>
+
+  <div class="browse-links">
+    Staff? <a href="/login">Kitchen / Owner Login</a>
+  </div>
 </main>
 
 <div class="cart-bar">
@@ -577,11 +588,13 @@ function fmtRs(paise) {
   return "₹" + (paise / 100).toFixed(2);
 }
 
-function showMsg(text, isErr = false) {
+function showMsg(text, mode = "show") {
   const el = $("msg");
   el.textContent = text;
-  el.className = isErr ? "err" : "show";
-  if (text) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (mode === true) el.className = "err";
+  else if (mode === false) el.className = "show";
+  else el.className = text ? mode : "";
+  if (text && mode !== "info") el.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function updateCart() {
@@ -883,16 +896,35 @@ $("closeBill").onclick = () => $("billModal").classList.remove("open");
 $("billModal").onclick = e => { if (e.target === $("billModal")) $("billModal").classList.remove("open"); };
 
 async function load() {
-  if (!table || !token) {
-    showMsg("Table ka QR dobara scan karein.", true);
+  fetch("/api/info").then(r => r.ok ? r.json() : null).then(info => {
+    if (info && info.restaurant_name) {
+      $("title").textContent = info.restaurant_name;
+      document.title = info.restaurant_name + " — Menu";
+    }
+  }).catch(() => {});
+
+  validQR = Boolean(table && token);
+  if (validQR) {
+    $("tableBadge").textContent = "Table " + table;
+  } else {
+    $("tableBadge").textContent = "Preview";
+    showMsg("Menu Preview Mode — Order dene, waiter bulane, ya pay karne ke liye apne table ka QR code scan karein.", "info");
     $("btn").disabled = true;
+    $("btn").textContent = "Scan Table QR";
     callBtns.forEach(b => b.disabled = true);
+    document.querySelectorAll("[data-star]").forEach(s => s.disabled = true);
+  }
+
+  let dishes = [];
+  try {
+    const res = await fetch("/api/menu");
+    if (!res.ok) throw new Error();
+    dishes = await res.json();
+  } catch {
+    showMsg("Menu load nahi ho raha. Internet check karke page refresh karein.", true);
     return;
   }
-  validQR = true;
-  $("title").textContent = "Table Menu";
-  $("tableBadge").textContent = "Table " + table;
-  const dishes = await (await fetch("/api/menu")).json();
+
   $("dishCount").textContent = dishes.length + (dishes.length === 1 ? " item" : " items");
   if (!dishes.length) {
     const empty = document.createElement("div");
@@ -921,13 +953,20 @@ async function load() {
       info.append(name, price);
 
       row.append(info);
-      renderDishControl(row, d);
+      if (validQR) {
+        renderDishControl(row, d);
+      }
       return row;
     });
     $("menu").replaceChildren(...rows);
   }
-  updateCart();
-  fetchBill().catch(() => {});
+  if (validQR) {
+    updateCart();
+    fetchBill().catch(() => {});
+  } else {
+    $("cartCount").textContent = "Browse only";
+    $("cartTotal").textContent = dishes.length + " dishes";
+  }
 }
 
 $("btn").onclick = async () => {

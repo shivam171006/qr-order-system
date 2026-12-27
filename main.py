@@ -508,9 +508,14 @@ app.add_middleware(
 )
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"ok": True}
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return Response(status_code=204)
 
 
 # --- WebSocket -------------------------------------------------------------
@@ -539,27 +544,27 @@ async def ws_endpoint(ws: WebSocket):
 
 
 # --- Pages -----------------------------------------------------------------
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def menu_page():
     return FileResponse(BASE / "menu.html")
 
 
-@app.get("/login")
+@app.api_route("/login", methods=["GET", "HEAD"])
 def login_page():
     return FileResponse(BASE / "login.html")
 
 
-@app.get("/kitchen")
+@app.api_route("/kitchen", methods=["GET", "HEAD"])
 def kitchen_page(request: Request):
     return page_guard(request, ("kitchen", "owner"), "/kitchen") or FileResponse(BASE / "kitchen.html")
 
 
-@app.get("/owner")
+@app.api_route("/owner", methods=["GET", "HEAD"])
 def owner_page(request: Request):
     return page_guard(request, ("owner",), "/owner") or FileResponse(BASE / "owner.html")
 
 
-@app.get("/owner/bill/{bill_id}")
+@app.api_route("/owner/bill/{bill_id}", methods=["GET", "HEAD"])
 def bill_page(bill_id: int, request: Request):
     return page_guard(request, ("owner",), "/owner") or FileResponse(BASE / "bill.html")
 
@@ -585,6 +590,11 @@ def logout(request: Request):
 
 
 # --- Customer API ----------------------------------------------------------
+@app.get("/api/info")
+def public_info():
+    return {"restaurant_name": RESTAURANT_NAME}
+
+
 @app.get("/api/menu")
 def get_menu():
     with db() as con:
