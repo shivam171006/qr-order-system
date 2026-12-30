@@ -226,11 +226,31 @@
   .dish button { border: 1px solid var(--border); background: #faf9f6; color: var(--ink); border-radius: 9px; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
   .dish button.restore { background: var(--accent-soft); color: var(--accent-dark); border-color: #b7dec6; }
   .dish button.del { color: var(--danger); border-color: #fecdd3; background: var(--danger-bg); }
-  .add-dish { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; box-shadow: var(--shadow); }
-  .add-dish input, .edit-row input { font: inherit; font-size: 14px; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 9px; background: #faf9f6; color: var(--ink); }
+  .cat-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #f3f0ea; color: var(--muted); margin-left: 6px; vertical-align: 1px; }
+  .veg-mark { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 0; }
+  .veg-mark.nv { background: #b91c1c; }
+  .add-dish { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; box-shadow: var(--shadow); }
+  .add-dish input, .add-dish select, .edit-row input, .edit-row select { font: inherit; font-size: 14px; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 9px; background: #faf9f6; color: var(--ink); }
   .add-dish input[name="name"], .edit-row input[name="name"] { flex: 2; min-width: 160px; }
-  .add-dish input[name="price"], .edit-row input[name="price"] { flex: 1; min-width: 90px; max-width: 130px; }
+  .add-dish input[name="price"], .edit-row input[name="price"] { flex: 1; min-width: 86px; max-width: 120px; }
+  .add-dish input[name="category"], .edit-row input[name="category"] { flex: 1.3; min-width: 130px; }
   .edit-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .report-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg-pills { display: inline-flex; background: #eae5da; padding: 3px; border-radius: 10px; gap: 2px; }
+  .seg-pills button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .seg-pills button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+  .csv-btn { text-decoration: none; border: 1px solid #86efac; background: #f0fdf4; color: #166534; font-size: 12px; font-weight: 700; padding: 8px 12px; border-radius: 9px; }
+  .csv-btn:hover { background: #dcfce7; }
+  .rep-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .rep-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 15px 16px; box-shadow: var(--shadow); }
+  .rep-card h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .bar-row { margin-bottom: 10px; }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .bar-bg { height: 8px; border-radius: 999px; background: #efeae0; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+  .bar-fill.upi { background: #2563eb; }
+  .bar-fill.card { background: #d97706; }
   .order-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .order-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #f3f0ea; color: var(--ink); }
   .order-chip button { border: 0; background: transparent; color: var(--danger); font-weight: 800; font-size: 12px; cursor: pointer; padding: 0 2px; }
@@ -244,7 +264,7 @@
     @media print {
     body { background: #fff; padding: 0; }
     main { max-width: none; padding: 0; }
-    header, #msg, #upiBanner, .kpi-grid, #claimsSection, #callsSection, #tablesSection, #billsSection, #feedbackSection, #menuSection, .noprint { display: none !important; }
+    header, #msg, #upiBanner, .kpi-grid, #claimsSection, #callsSection, #tablesSection, #billsSection, #reportSection, #feedbackSection, #menuSection, .noprint { display: none !important; }
     #qrSection { margin: 0; }
     #qrSection h2 { margin-bottom: 12px; }
     #qrs { grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -264,6 +284,7 @@
     <nav aria-label="Sections">
       <a href="#tablesSection">Tables</a>
       <a href="#billsSection">Bills</a>
+      <a href="#reportSection">Report</a>
       <a href="#feedbackSection">Feedback</a>
       <a href="#menuSection">Menu</a>
       <a href="#qrSection">Table QR</a>
@@ -333,6 +354,21 @@
     <div id="bills"></div>
   </section>
 
+  <section id="reportSection">
+    <div class="sec-head">
+      <h2>Sales Report</h2>
+      <div class="report-controls">
+        <div class="seg-pills" role="group" aria-label="Report period">
+          <button type="button" data-days="1" class="active">Today</button>
+          <button type="button" data-days="7">7 Days</button>
+          <button type="button" data-days="30">30 Days</button>
+        </div>
+        <a class="csv-btn" id="csvLink" href="/api/owner/report/csv?days=1">Download Excel (CSV)</a>
+      </div>
+    </div>
+    <div id="reportBox"></div>
+  </section>
+
   <section id="feedbackSection">
     <div class="sec-head">
       <h2>Customer Feedback</h2>
@@ -346,9 +382,23 @@
     <div class="sec-head">
       <h2>Menu Management</h2>
     </div>
+    <datalist id="catOptions">
+      <option value="Starters"></option>
+      <option value="Main Course"></option>
+      <option value="Breads"></option>
+      <option value="Rice &amp; Biryani"></option>
+      <option value="Snacks"></option>
+      <option value="Drinks"></option>
+      <option value="Desserts"></option>
+    </datalist>
     <form class="add-dish" id="addDishForm">
       <input name="name" type="text" maxlength="80" placeholder="New dish name (e.g. Masala Chai)" required>
       <input name="price" type="number" min="1" max="50000" placeholder="Price ₹" required>
+      <input name="category" type="text" maxlength="40" list="catOptions" placeholder="Category (e.g. Drinks)" value="Main Course">
+      <select name="is_veg" aria-label="Veg or Non-Veg">
+        <option value="1">Veg</option>
+        <option value="0">Non-Veg</option>
+      </select>
       <button type="submit" class="primary" style="flex:0 0 auto; padding:9px 16px;">+ Add Dish</button>
     </form>
     <div id="menu" class="menu-grid"></div>
@@ -837,6 +887,131 @@ async function loadBills() {
   }));
 }
 
+let reportDays = 1;
+
+document.querySelectorAll("[data-days]").forEach(btn => {
+  btn.onclick = () => {
+    reportDays = Number(btn.dataset.days);
+    document.querySelectorAll("[data-days]").forEach(b => b.classList.toggle("active", b === btn));
+    $("csvLink").href = "/api/owner/report/csv?days=" + reportDays;
+    loadReport().catch(() => {});
+  };
+});
+
+async function loadReport() {
+  const r = await api("/api/owner/report?days=" + reportDays);
+  const grid = document.createElement("div");
+  grid.className = "rep-grid";
+
+  // Card 1: Totals & Payment Split
+  const c1 = document.createElement("div");
+  c1.className = "rep-card";
+  const h1 = document.createElement("h3");
+  h1.textContent = (r.days === 1 ? "Today" : "Last " + r.days + " Days") + " · Payment Split";
+  c1.append(h1);
+  const summaryLine = document.createElement("div");
+  summaryLine.style.cssText = "font-size:13px; color:var(--muted); margin-bottom:12px; font-weight:600;";
+  summaryLine.textContent = r.bills + " bills · " + fmtRs(r.total_paise) + " total (GST " + fmtRs(r.gst_paise) + ") · " + r.orders + " orders" + (r.cancelled_orders ? " (" + r.cancelled_orders + " cancelled)" : "");
+  c1.append(summaryLine);
+
+  const totalP = Math.max(1, r.total_paise);
+  for (const [m, label, cls] of [["upi", "UPI", "upi"], ["cash", "Cash", ""], ["card", "Card", "card"]]) {
+    const stat = r.by_method[m] || { count: 0, total_paise: 0 };
+    const pct = r.total_paise ? Math.round((stat.total_paise / totalP) * 100) : 0;
+    const row = document.createElement("div");
+    row.className = "bar-row";
+    const meta = document.createElement("div");
+    meta.className = "bar-meta";
+    const left = document.createElement("span");
+    left.textContent = label + " (" + stat.count + ")";
+    const right = document.createElement("span");
+    right.textContent = fmtRs(stat.total_paise) + " · " + pct + "%";
+    meta.append(left, right);
+    const bg = document.createElement("div");
+    bg.className = "bar-bg";
+    const fill = document.createElement("div");
+    fill.className = "bar-fill " + cls;
+    fill.style.width = pct + "%";
+    bg.append(fill);
+    row.append(meta, bg);
+    c1.append(row);
+  }
+  grid.append(c1);
+
+  // Card 2: Top Dishes
+  const c2 = document.createElement("div");
+  c2.className = "rep-card";
+  const h2 = document.createElement("h3");
+  h2.textContent = "Top Selling Dishes";
+  c2.append(h2);
+  if (!r.top_dishes.length) {
+    const p = document.createElement("div");
+    p.style.cssText = "font-size:13px; color:var(--muted);";
+    p.textContent = "Is period me abhi koi billed dish nahi hai.";
+    c2.append(p);
+  } else {
+    const maxQ = Math.max(1, r.top_dishes[0].qty);
+    for (const d of r.top_dishes) {
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      const meta = document.createElement("div");
+      meta.className = "bar-meta";
+      const left = document.createElement("span");
+      left.textContent = d.name;
+      const right = document.createElement("span");
+      right.textContent = d.qty + "× · ₹" + d.revenue_rupees;
+      meta.append(left, right);
+      const bg = document.createElement("div");
+      bg.className = "bar-bg";
+      const fill = document.createElement("div");
+      fill.className = "bar-fill";
+      fill.style.width = Math.round((d.qty / maxQ) * 100) + "%";
+      bg.append(fill);
+      row.append(meta, bg);
+      c2.append(row);
+    }
+  }
+  grid.append(c2);
+
+  // Card 3: Daily sales table when multiple days or >1 day range
+  if (r.days > 1 && r.daily.length) {
+    const c3 = document.createElement("div");
+    c3.className = "rep-card";
+    const h3 = document.createElement("h3");
+    h3.textContent = "Daily Breakdown";
+    c3.append(h3);
+    const tbl = document.createElement("table");
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    for (const [label, cls] of [["Date", ""], ["Bills", "num"], ["Sale", "num"]]) {
+      const th = document.createElement("th");
+      th.textContent = label;
+      if (cls) th.className = cls;
+      hr.append(th);
+    }
+    thead.append(hr);
+    const tbody = document.createElement("tbody");
+    for (const dy of r.daily) {
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td");
+      td1.textContent = dy.date;
+      const td2 = document.createElement("td");
+      td2.className = "num";
+      td2.textContent = String(dy.bills);
+      const td3 = document.createElement("td");
+      td3.className = "num";
+      td3.textContent = fmtRs(dy.sale_paise);
+      tr.append(td1, td2, td3);
+      tbody.append(tr);
+    }
+    tbl.append(thead, tbody);
+    c3.append(tbl);
+    grid.append(c3);
+  }
+
+  $("reportBox").replaceChildren(grid);
+}
+
 let editingDishId = null;
 
 $("addDishForm").onsubmit = async e => {
@@ -844,14 +1019,17 @@ $("addDishForm").onsubmit = async e => {
   const form = e.target;
   const name = form.name.value.trim();
   const price = Number(form.price.value);
+  const category = (form.category.value || "Main Course").trim() || "Main Course";
+  const is_veg = form.is_veg.value === "1";
   if (!name || !price || price < 1) return;
   try {
     await api("/api/owner/menu", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, price })
+      body: JSON.stringify({ name, price, category, is_veg })
     });
-    form.reset();
+    form.name.value = "";
+    form.price.value = "";
     setMsg('"' + name + '" menu me add ho gayi.');
     await loadMenu();
   } catch (err) {
@@ -864,6 +1042,7 @@ async function loadMenu() {
   $("menu").replaceChildren(...dishes.map(d => {
     const row = document.createElement("div");
     row.className = "dish";
+    const isVeg = d.is_veg !== 0 && d.is_veg !== false;
 
     if (editingDishId === d.id) {
       const edit = document.createElement("div");
@@ -879,7 +1058,21 @@ async function loadMenu() {
       prIn.min = 1;
       prIn.max = 50000;
       prIn.value = String(d.price);
-      edit.append(nmIn, prIn);
+      const catIn = document.createElement("input");
+      catIn.name = "category";
+      catIn.type = "text";
+      catIn.maxLength = 40;
+      catIn.setAttribute("list", "catOptions");
+      catIn.value = d.category || "Main Course";
+      const vegIn = document.createElement("select");
+      for (const [val, lbl] of [["1", "Veg"], ["0", "Non-Veg"]]) {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = lbl;
+        vegIn.append(opt);
+      }
+      vegIn.value = isVeg ? "1" : "0";
+      edit.append(nmIn, prIn, catIn, vegIn);
 
       const btns = document.createElement("div");
       btns.className = "dish-btns";
@@ -892,7 +1085,12 @@ async function loadMenu() {
           await api("/api/owner/menu/" + d.id, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: nmIn.value.trim(), price: Number(prIn.value) })
+            body: JSON.stringify({
+              name: nmIn.value.trim(),
+              price: Number(prIn.value),
+              category: (catIn.value || "Main Course").trim(),
+              is_veg: vegIn.value === "1"
+            })
           });
           editingDishId = null;
           setMsg("Dish update ho gayi.");
@@ -919,7 +1117,13 @@ async function loadMenu() {
     const txt = document.createElement("div");
     const name = document.createElement("div");
     name.className = "dish-name" + (d.available ? "" : " off");
-    name.textContent = d.name;
+    const vm = document.createElement("span");
+    vm.className = "veg-mark" + (isVeg ? "" : " nv");
+    vm.title = isVeg ? "Veg" : "Non-Veg";
+    const ctag = document.createElement("span");
+    ctag.className = "cat-tag";
+    ctag.textContent = d.category || "Main Course";
+    name.append(vm, document.createTextNode(d.name), ctag);
     const price = document.createElement("div");
     price.className = "dish-price";
     price.textContent = "₹" + d.price + (d.available ? " · In stock" : " · Sold out");
@@ -961,7 +1165,7 @@ async function loadMenu() {
 }
 
 async function refreshLive() {
-  await Promise.all([loadClaims(), loadCalls(), loadSummary(), loadTables(), loadBills(), loadFeedback()]);
+  await Promise.all([loadClaims(), loadCalls(), loadSummary(), loadTables(), loadBills(), loadFeedback(), loadReport()]);
 }
 
 let ws = null;

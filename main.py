@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import hmac
 import io
@@ -95,14 +96,15 @@ GOOGLE_REVIEW_URL = str(_cfg("GOOGLE_REVIEW_URL", "")).strip()
 if GOOGLE_REVIEW_URL and not GOOGLE_REVIEW_URL.startswith(("https://", "http://")):
     raise RuntimeError("GOOGLE_REVIEW_URL https:// se shuru hona chahiye.")
 
-# Pehli baar menu me yeh dishes jati hain. Baad me owner page se sold-out kar sakte ho.
+# Pehli baar menu me yeh dishes jati hain. Baad me owner page se sold-out/edit/delete kar sakte ho.
 SEED_MENU = [
-    ("Paneer Butter Masala", 220),
-    ("Dal Tadka", 140),
-    ("Butter Naan", 40),
-    ("Veg Biryani", 180),
-    ("Sweet Lassi", 60),
+    ("Paneer Butter Masala", 220, "Main Course", 1),
+    ("Dal Tadka", 140, "Main Course", 1),
+    ("Butter Naan", 40, "Breads", 1),
+    ("Veg Biryani", 180, "Rice & Biryani", 1),
+    ("Sweet Lassi", 60, "Drinks", 1),
 ]
+SEED_CATEGORY_MAP = {name: (cat, veg) for name, _, cat, veg in SEED_MENU}
 
 
 @contextmanager
@@ -149,11 +151,28 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
                 price INTEGER NOT NULL,
-                available INTEGER NOT NULL DEFAULT 1
+                available INTEGER NOT NULL DEFAULT 1,
+                category TEXT NOT NULL DEFAULT 'Main Course',
+                is_veg INTEGER NOT NULL DEFAULT 1
             )"""
         )
+        menu_cols = {r["name"] for r in con.execute("PRAGMA table_info(menu)").fetchall()}
+        added_cat = "category" not in menu_cols
+        if added_cat:
+            con.execute("ALTER TABLE menu ADD COLUMN category TEXT NOT NULL DEFAULT 'Main Course'")
+        if "is_veg" not in menu_cols:
+            con.execute("ALTER TABLE menu ADD COLUMN is_veg INTEGER NOT NULL DEFAULT 1")
         if con.execute("SELECT COUNT(*) FROM menu").fetchone()[0] == 0:
-            con.executemany("INSERT INTO menu (name, price) VALUES (?, ?)", SEED_MENU)
+            con.executemany(
+                "INSERT INTO menu (name, price, category, is_veg) VALUES (?, ?, ?, ?)",
+                SEED_MENU,
+            )
+        elif added_cat:
+            for dish_name, (cat, veg) in SEED_CATEGORY_MAP.items():
+                con.execute(
+                    "UPDATE menu SET category = ?, is_veg = ? WHERE name = ?",
+                    (cat, veg, dish_name),
+                )
 
         con.execute(
             """CREATE TABLE IF NOT EXISTS bills (
@@ -512,6 +531,20 @@ class Pay(BaseModel):
 class DishInput(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     price: int = Field(ge=1, le=50000)
+    category: str = Field(default="Main Course", max_length=40)
+    is_veg: bool = True
+
+
+def clean_category(raw: str) -> str:
+    val = re.sub(r"\s+", " ", (raw or "").strip())
+    return val[:40] or "Main Course"
+
+
+def csv_safe(val) -> str:
+    s = "" if val is None else str(val)
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
 
 
 class CancelOrder(BaseModel):
@@ -618,8 +651,26 @@ def public_info():
 @app.get("/api/menu")
 def get_menu():
     with db() as con:
-        rows = con.execute("SELECT id, name, price FROM menu WHERE available = 1 ORDER BY id").fetchall()
+        rows = con.execute(
+            "SELECT id, name, price, category, is_veg FROM menu WHERE available = 1 ORDER BY id"
+        ).fetchall()
     return [dict(r) for r in rows]
+
+
+@app.get("/api/table/orders")
+def customer_table_orders(table_no: int, token: str):
+    verify_table(table_no, token)
+    with db() as con:
+        rows = con.execute(
+            """SELECT id, items, note, total, status, paid, cancel_reason, customer_name, created_at
+               FROM orders
+               WHERE table_no = ?
+                 AND (paid = 0 OR date(created_at) = date('now', 'localtime'))
+               ORDER BY id DESC
+               LIMIT 10""",
+            (table_no,),
+        ).fetchall()
+    return [{**dict(r), "items": json.loads(r["items"])} for r in rows]
 
 
 @app.post("/api/orders")
@@ -953,7 +1004,9 @@ async def done_waiter_call(call_id: int, request: Request):
 def owner_menu(request: Request):
     require(request, ("owner",))
     with db() as con:
-        rows = con.execute("SELECT id, name, price, available FROM menu ORDER BY id").fetchall()
+        rows = con.execute(
+            "SELECT id, name, price, available, category, is_veg FROM menu ORDER BY id"
+        ).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -976,11 +1029,16 @@ async def add_dish(data: DishInput, request: Request):
     name = data.name.strip()
     if not name:
         raise HTTPException(400, "Dish ka naam zaroori hai.")
+    category = clean_category(data.category)
+    is_veg = 1 if data.is_veg else 0
     with db() as con:
-        cur = con.execute("INSERT INTO menu (name, price, available) VALUES (?, ?, 1)", (name, data.price))
+        cur = con.execute(
+            "INSERT INTO menu (name, price, available, category, is_veg) VALUES (?, ?, 1, ?, ?)",
+            (name, data.price, category, is_veg),
+        )
         dish_id = cur.lastrowid
     await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
-    return {"id": dish_id, "name": name, "price": data.price, "available": 1}
+    return {"id": dish_id, "name": name, "price": data.price, "available": 1, "category": category, "is_veg": is_veg}
 
 
 @app.put("/api/owner/menu/{dish_id}")
@@ -989,11 +1047,19 @@ async def update_dish(dish_id: int, data: DishInput, request: Request):
     name = data.name.strip()
     if not name:
         raise HTTPException(400, "Dish ka naam zaroori hai.")
+    category = clean_category(data.category)
+    is_veg = 1 if data.is_veg else 0
     with db() as con:
-        cur = con.execute("UPDATE menu SET name = ?, price = ? WHERE id = ?", (name, data.price, dish_id))
+        cur = con.execute(
+            "UPDATE menu SET name = ?, price = ?, category = ?, is_veg = ? WHERE id = ?",
+            (name, data.price, category, is_veg, dish_id),
+        )
         if cur.rowcount == 0:
             raise HTTPException(404, "Dish nahi mili")
-        row = con.execute("SELECT id, name, price, available FROM menu WHERE id = ?", (dish_id,)).fetchone()
+        row = con.execute(
+            "SELECT id, name, price, available, category, is_veg FROM menu WHERE id = ?",
+            (dish_id,),
+        ).fetchone()
     await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
     return dict(row)
 
@@ -1257,6 +1323,120 @@ async def resolve_feedback(feedback_id: int, request: Request):
             raise HTTPException(404, "Feedback nahi mila ya pehle hi resolve ho chuka hai.")
     await hub.broadcast("feedback_updated", {"feedback_id": feedback_id}, roles=("owner",))
     return {"ok": True}
+
+
+@app.get("/api/owner/report")
+def owner_report(request: Request, days: int = 1):
+    require(request, ("owner",))
+    if days not in (1, 7, 30):
+        raise HTTPException(400, "days sirf 1, 7, ya 30 ho sakta hai.")
+    offset = f"-{days - 1} days"
+    with db() as con:
+        bill_rows = con.execute(
+            """SELECT id, lines, subtotal_paise, cgst_paise, sgst_paise, total_paise, method, created_at
+               FROM bills
+               WHERE date(created_at) >= date('now', 'localtime', ?)
+               ORDER BY id DESC""",
+            (offset,),
+        ).fetchall()
+        order_stats = con.execute(
+            """SELECT
+                   SUM(CASE WHEN status != 'cancelled' THEN 1 ELSE 0 END) AS orders,
+                   SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled
+               FROM orders
+               WHERE date(created_at) >= date('now', 'localtime', ?)""",
+            (offset,),
+        ).fetchone()
+    by_method = {
+        "cash": {"count": 0, "total_paise": 0},
+        "upi": {"count": 0, "total_paise": 0},
+        "card": {"count": 0, "total_paise": 0},
+    }
+    daily: dict[str, dict] = {}
+    dishes: dict[str, dict] = {}
+    subtotal_paise = 0
+    gst_paise = 0
+    total_paise = 0
+
+    for b in bill_rows:
+        subtotal_paise += int(b["subtotal_paise"])
+        gst_paise += int(b["cgst_paise"]) + int(b["sgst_paise"])
+        total_paise += int(b["total_paise"])
+        m = b["method"] if b["method"] in by_method else "cash"
+        by_method[m]["count"] += 1
+        by_method[m]["total_paise"] += int(b["total_paise"])
+        day = str(b["created_at"])[:10]
+        if day not in daily:
+            daily[day] = {"date": day, "bills": 0, "sale_paise": 0}
+        daily[day]["bills"] += 1
+        daily[day]["sale_paise"] += int(b["total_paise"])
+        for line in json.loads(b["lines"]):
+            nm = str(line.get("name", ""))
+            if not nm:
+                continue
+            if nm not in dishes:
+                dishes[nm] = {"name": nm, "qty": 0, "revenue_rupees": 0}
+            dishes[nm]["qty"] += int(line.get("qty", 0))
+            dishes[nm]["revenue_rupees"] += int(line.get("amount", 0))
+
+    top_dishes = sorted(dishes.values(), key=lambda x: (-x["qty"], -x["revenue_rupees"]))[:8]
+    daily_list = sorted(daily.values(), key=lambda x: x["date"], reverse=True)
+    return {
+        "days": days,
+        "orders": order_stats["orders"] or 0,
+        "cancelled_orders": order_stats["cancelled"] or 0,
+        "bills": len(bill_rows),
+        "subtotal_paise": subtotal_paise,
+        "gst_paise": gst_paise,
+        "total_paise": total_paise,
+        "by_method": by_method,
+        "top_dishes": top_dishes,
+        "daily": daily_list,
+    }
+
+
+@app.get("/api/owner/report/csv")
+def owner_report_csv(request: Request, days: int = 1):
+    require(request, ("owner",))
+    if days not in (1, 7, 30):
+        raise HTTPException(400, "days sirf 1, 7, ya 30 ho sakta hai.")
+    offset = f"-{days - 1} days"
+    with db() as con:
+        rows = con.execute(
+            """SELECT id, table_no, customer_name, method, utr, subtotal_paise, cgst_paise, sgst_paise, total_paise, lines, created_at
+               FROM bills
+               WHERE date(created_at) >= date('now', 'localtime', ?)
+               ORDER BY id DESC""",
+            (offset,),
+        ).fetchall()
+    buf = io.StringIO()
+    buf.write("\ufeff")  # UTF-8 BOM so Excel displays Hindi names properly
+    writer = csv.writer(buf)
+    writer.writerow([
+        "Bill No", "Date Time", "Table", "Guest Name", "Payment",
+        "UTR", "Subtotal (Rs)", "CGST (Rs)", "SGST (Rs)", "Total (Rs)", "Items",
+    ])
+    for r in rows:
+        items_str = "; ".join(f"{l.get('qty', 1)}x {l.get('name', '')}" for l in json.loads(r["lines"]))
+        writer.writerow([
+            bill_no(r["id"]),
+            csv_safe(r["created_at"]),
+            r["table_no"],
+            csv_safe(r["customer_name"] or ""),
+            r["method"].upper(),
+            csv_safe(r["utr"] or ""),
+            format_paise_plain(int(r["subtotal_paise"])),
+            format_paise_plain(int(r["cgst_paise"])),
+            format_paise_plain(int(r["sgst_paise"])),
+            format_paise_plain(int(r["total_paise"])),
+            csv_safe(items_str),
+        ])
+    filename = f"apna-restaurant-bills-{days}d.csv"
+    return Response(
+        buf.getvalue().encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.get("/owner/qr/{table_no}.svg")

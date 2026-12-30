@@ -496,6 +496,116 @@
     padding: 11px;
     border-radius: 10px;
   }
+  .hdr-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .lang-btn {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tracker-card {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px 14px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+  }
+  .tracker-card.show { display: block; }
+  .tracker-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .tracker-head h2 { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0; }
+  .tracker-live { font-size: 11px; font-weight: 700; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
+  .tracker-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+  .ord-track { padding: 9px 0; border-top: 1px dashed var(--border); }
+  .ord-track:first-of-type { border-top: 0; padding-top: 0; }
+  .ord-track-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .ord-track-items { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .step {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 4px;
+    border-radius: 8px;
+    background: #f3f0ea;
+    color: var(--muted);
+  }
+  .step.done { background: var(--accent-soft); color: var(--accent-dark); }
+  .step.current { background: var(--warn-soft); color: #92400e; border: 1px solid #f59e0b; }
+  .step.served { background: var(--accent); color: #fff; }
+  .ord-cancelled { font-size: 12px; font-weight: 700; color: var(--danger); background: var(--danger-soft); border: 1px solid #fecdd3; border-radius: 8px; padding: 6px 10px; }
+  .filter-box { margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .search-row { display: flex; gap: 8px; align-items: center; }
+  .search-input {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 14px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .search-input:focus { outline: none; border-color: var(--accent); }
+  .veg-seg { display: inline-flex; background: #eae5da; padding: 3px; border-radius: 10px; flex-shrink: 0; }
+  .veg-seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 9px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .veg-seg button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+  .cat-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .cat-bar::-webkit-scrollbar { display: none; }
+  .cat-pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cat-pill.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .dish-cat { font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+  .nonveg-dot {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border: 1.5px solid #b91c1c;
+    border-radius: 2px;
+    position: relative;
+    margin-right: 6px;
+    vertical-align: -1px;
+  }
+  .nonveg-dot::after {
+    content: "";
+    position: absolute;
+    left: 1.5px;
+    top: 1.5px;
+    width: 0;
+    height: 0;
+    border-left: 3px solid transparent;
+    border-right: 3px solid transparent;
+    border-bottom: 5.5px solid #b91c1c;
+  }
 </style>
 </head>
 <body>
@@ -507,10 +617,13 @@
       </div>
       <div>
         <h1 id="title">Menu</h1>
-        <p class="subtitle">Freshly prepared to order</p>
+        <p class="subtitle" id="hdrSubtitle">Freshly prepared to order</p>
       </div>
     </div>
-    <span class="table-pill" id="tableBadge">Scan QR</span>
+    <div class="hdr-right">
+      <button type="button" class="lang-btn" id="langBtn" aria-label="Switch language">हिंदी</button>
+      <span class="table-pill" id="tableBadge">Scan QR</span>
+    </div>
   </div>
 </header>
 
@@ -519,27 +632,47 @@
 
   <div class="bill-banner" id="billBanner">
     <div>
-      <div class="bb-label">Your Running Bill</div>
+      <div class="bb-label" id="bbLabel">Your Running Bill</div>
       <div class="bb-amt" id="bbAmt">₹0.00</div>
       <div class="bb-status" id="bbStatus"></div>
     </div>
     <button type="button" class="bb-btn" id="openBill">View &amp; Pay UPI</button>
   </div>
 
+  <section class="tracker-card" id="trackerCard" aria-live="polite">
+    <div class="tracker-head">
+      <h2 id="trackerTitle">Live Order Status</h2>
+      <span class="tracker-live" id="trackerLive">Live</span>
+    </div>
+    <div id="trackerList"></div>
+  </section>
+
   <div class="guest-card" id="guestCard" hidden>
-    <label for="customerName">Aapka naam / आपका नाम (optional — बिल पर आपका नाम आएगा)</label>
+    <label for="customerName" id="guestLabel">Aapka naam / आपका नाम (optional — बिल पर आपका नाम आएगा)</label>
     <input id="customerName" class="utr-input" type="text" maxlength="60" placeholder="जैसे: राहुल शर्मा / Rahul" autocomplete="name">
     <p class="guest-greet" id="guestGreet" hidden></p>
   </div>
 
+  <div class="filter-box">
+    <div class="search-row">
+      <input id="searchInput" class="search-input" type="search" placeholder="Search dishes..." aria-label="Search dishes">
+      <div class="veg-seg" role="group" aria-label="Dietary filter">
+        <button type="button" data-veg="all" class="active">All</button>
+        <button type="button" data-veg="veg">Veg</button>
+        <button type="button" data-veg="nonveg">Non-Veg</button>
+      </div>
+    </div>
+    <div class="cat-bar" id="catBar"></div>
+  </div>
+
   <div class="section-head">
-    <h2>Dishes</h2>
+    <h2 id="dishesTitle">Dishes</h2>
     <span id="dishCount"></span>
   </div>
   <div id="menu" class="menu-list"></div>
 
   <div class="note-card">
-    <label for="note">Kitchen request / किचन के लिए नोट (optional)</label>
+    <label for="note" id="noteLabel">Kitchen request / किचन के लिए नोट (optional)</label>
     <div class="quick-notes" id="quickNotes">
       <button type="button" class="chip" data-note="प्याज नहीं डालना">प्याज नहीं डालना</button>
       <button type="button" class="chip" data-note="लहसुन नहीं डालना">लहसुन नहीं डालना</button>
@@ -554,26 +687,26 @@
   </div>
 
   <section class="help">
-    <h2>Need help at your table?</h2>
+    <h2 id="helpTitle">Need help at your table?</h2>
     <div class="help-row">
       <button type="button" class="help-btn" data-reason="waiter">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span>Waiter</span>
+        <span id="lblWaiter">Waiter</span>
       </button>
       <button type="button" class="help-btn" data-reason="water">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-        <span>Paani</span>
+        <span id="lblWater">Paani</span>
       </button>
       <button type="button" class="help-btn" data-reason="bill">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
-        <span>Bill</span>
+        <span id="lblBill">Bill</span>
       </button>
     </div>
     <p id="callMsg"></p>
   </section>
 
   <section class="rate-card">
-    <h2>Khana kaisa laga? (Rate us)</h2>
+    <h2 id="rateTitle">Khana kaisa laga? (Rate us)</h2>
     <div class="stars" role="group" aria-label="Rating">
       <button type="button" class="star-btn" data-star="1" aria-label="1 star">★</button>
       <button type="button" class="star-btn" data-star="2" aria-label="2 stars">★</button>
@@ -590,7 +723,7 @@
   </section>
 
   <div class="browse-links">
-    Staff? <a href="/login">Kitchen / Owner Login</a>
+    <span id="staffLabel">Staff?</span> <a href="/login" id="staffLink">Kitchen / Owner Login</a>
   </div>
 </main>
 
@@ -630,7 +763,157 @@ const CALL_LABEL = {
 
 const qtyMap = {};
 const priceMap = {};
+let allDishes = [];
+let activeCategory = "ALL";
+let vegFilter = "all";
+let searchQuery = "";
 let validQR = false;
+let trackerTimer = null;
+let lang = "en";
+try { if (localStorage.getItem("qr_lang") === "hi") lang = "hi"; } catch {}
+
+const I18N = {
+  en: {
+    langToggle: "हिंदी",
+    subtitle: "Freshly prepared to order",
+    previewBadge: "Preview",
+    tablePrefix: "Table ",
+    previewMsg: "Menu Preview Mode — Order dene, waiter bulane, ya pay karne ke liye apne table ka QR code scan karein.",
+    runningBill: "Your Running Bill",
+    viewPay: "View & Pay UPI",
+    trackerTitle: "Live Order Status",
+    live: "Live",
+    stepNew: "Received",
+    stepCook: "Cooking",
+    stepServed: "Served",
+    cancelled: "Cancelled",
+    guestLabel: "Your name (optional — appears on your bill)",
+    guestPh: "e.g. Rahul Sharma / राहुल",
+    searchPh: "Search dishes...",
+    all: "All",
+    veg: "Veg",
+    nonveg: "Non-Veg",
+    dishes: "Dishes",
+    emptyMenu: "No menu items match your filter.",
+    noMenu: "Abhi menu available nahi hai. Waiter ko bulayein.",
+    add: "ADD",
+    noteLabel: "Kitchen request / नोट (optional)",
+    notePh: "e.g. प्याज नहीं डालना, कम तीखा, extra chutney...",
+    helpTitle: "Need help at your table?",
+    waiter: "Waiter",
+    water: "Paani",
+    bill: "Bill",
+    rateTitle: "How was the food? (Rate us)",
+    fbCommentPh: "Any suggestion or feedback? (optional)",
+    fbPhonePh: "Mobile no. (optional — for callback)",
+    fbBtn: "Send Feedback",
+    staffLabel: "Staff?",
+    staffLink: "Kitchen / Owner Login",
+    placeOrder: "Place Order",
+    scanQR: "Scan Table QR",
+    browseOnly: "Browse only",
+    sending: "Sending...",
+    selected: n => n === 1 ? "1 item selected" : n + " items selected",
+    greet: nm => 'Namaste, ' + nm + '! Your bill will say "Thank you, ' + nm + '".',
+  },
+  hi: {
+    langToggle: "EN",
+    subtitle: "ताज़ा और गरमा-गरम, ऑर्डर पर तैयार",
+    previewBadge: "प्रीव्यू",
+    tablePrefix: "टेबल ",
+    previewMsg: "मेनू प्रीव्यू मोड — ऑर्डर देने, वेटर बुलाने या पेमेंट के लिए अपने टेबल का QR कोड स्कैन करें।",
+    runningBill: "आपका चालू बिल",
+    viewPay: "बिल देखें व UPI पे करें",
+    trackerTitle: "लाइव ऑर्डर स्टेटस",
+    live: "लाइव",
+    stepNew: "प्राप्त हुआ",
+    stepCook: "बन रहा है",
+    stepServed: "परोस दिया",
+    cancelled: "रद्द हुआ",
+    guestLabel: "आपका नाम (वैकल्पिक — बिल पर आपका नाम आएगा)",
+    guestPh: "जैसे: राहुल शर्मा",
+    searchPh: "डिश खोजें...",
+    all: "सभी",
+    veg: "शाकाहारी",
+    nonveg: "नॉन-वेज",
+    dishes: "व्यंजन",
+    emptyMenu: "इस फ़िल्टर में कोई डिश नहीं मिली।",
+    noMenu: "अभी मेनू उपलब्ध नहीं है। वेटर को बुलाएं।",
+    add: "जोड़ें",
+    noteLabel: "किचन के लिए अनुरोध / नोट (वैकल्पिक)",
+    notePh: "जैसे: प्याज नहीं डालना, चटनी ज्यादा डालना, कम तीखा...",
+    helpTitle: "क्या आपको टेबल पर मदद चाहिए?",
+    waiter: "वेटर",
+    water: "पानी",
+    bill: "बिल",
+    rateTitle: "खाना कैसा लगा? (रेटिंग दें)",
+    fbCommentPh: "कोई सुझाव या फ़ीडबैक? (वैकल्पिक)",
+    fbPhonePh: "मोबाइल नंबर (वैकल्पिक)",
+    fbBtn: "फ़ीडबैक भेजें",
+    staffLabel: "स्टाफ?",
+    staffLink: "किचन / ओनर लॉगिन",
+    placeOrder: "ऑर्डर दें",
+    scanQR: "टेबल QR स्कैन करें",
+    browseOnly: "सिर्फ़ देखें",
+    sending: "भेजा जा रहा है...",
+    selected: n => n + " आइटम चुने गए",
+    greet: nm => 'नमस्ते, ' + nm + '! आपके बिल पर "Thank you, ' + nm + '" आएगा।',
+  }
+};
+
+function tr(key) {
+  return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+}
+
+function applyLang() {
+  $("langBtn").textContent = tr("langToggle");
+  $("hdrSubtitle").textContent = tr("subtitle");
+  $("bbLabel").textContent = tr("runningBill");
+  $("openBill").textContent = tr("viewPay");
+  $("trackerTitle").textContent = tr("trackerTitle");
+  $("trackerLive").textContent = tr("live");
+  $("guestLabel").textContent = tr("guestLabel");
+  $("customerName").placeholder = tr("guestPh");
+  $("searchInput").placeholder = tr("searchPh");
+  $("dishesTitle").textContent = tr("dishes");
+  $("noteLabel").textContent = tr("noteLabel");
+  $("note").placeholder = tr("notePh");
+  $("helpTitle").textContent = tr("helpTitle");
+  $("lblWaiter").textContent = tr("waiter");
+  $("lblWater").textContent = tr("water");
+  $("lblBill").textContent = tr("bill");
+  $("rateTitle").textContent = tr("rateTitle");
+  $("fbComment").placeholder = tr("fbCommentPh");
+  $("fbPhone").placeholder = tr("fbPhonePh");
+  $("fbBtn").textContent = tr("fbBtn");
+  $("staffLabel").textContent = tr("staffLabel");
+  $("staffLink").textContent = tr("staffLink");
+  document.querySelector('[data-veg="all"]').textContent = tr("all");
+  document.querySelector('[data-veg="veg"]').textContent = tr("veg");
+  document.querySelector('[data-veg="nonveg"]').textContent = tr("nonveg");
+  $("tableBadge").textContent = validQR ? (tr("tablePrefix") + table) : tr("previewBadge");
+  $("btn").textContent = validQR ? tr("placeOrder") : tr("scanQR");
+  if (!validQR && allDishes.length >= 0) {
+    showMsg(tr("previewMsg"), "info");
+    $("cartCount").textContent = tr("browseOnly");
+  }
+  updateGuestGreet();
+  if (allDishes.length) {
+    renderCategoryBar();
+    renderMenuList();
+  }
+  if (validQR) {
+    updateCart();
+    fetchTracker().catch(() => {});
+  }
+}
+
+$("langBtn").onclick = () => {
+  lang = lang === "en" ? "hi" : "en";
+  try { localStorage.setItem("qr_lang", lang); } catch {}
+  applyLang();
+};
+
 const noteChips = [...document.querySelectorAll("[data-note]")];
 
 function syncNoteChips() {
@@ -659,7 +942,7 @@ $("note").addEventListener("input", syncNoteChips);
 function updateGuestGreet() {
   const nm = ($("customerName").value || "").trim();
   $("guestGreet").hidden = !nm;
-  if (nm) $("guestGreet").textContent = "नमस्ते, " + nm + "! आपके बिल पर \"Thank you, " + nm + "\" आएगा।";
+  if (nm) $("guestGreet").textContent = tr("greet")(nm);
 }
 
 function guestStorageKey() {
@@ -693,7 +976,7 @@ function updateCart() {
     count += q;
     total += q * (priceMap[id] || 0);
   }
-  $("cartCount").textContent = count === 1 ? "1 item selected" : count + " items selected";
+  $("cartCount").textContent = tr("selected")(count);
   $("cartTotal").textContent = "₹" + total;
   $("btn").disabled = !validQR || count === 0;
 }
@@ -709,7 +992,7 @@ function renderDishControl(row, d) {
     const add = document.createElement("button");
     add.type = "button";
     add.className = "add-btn";
-    add.textContent = "ADD";
+    add.textContent = tr("add");
     add.onclick = () => {
       qtyMap[d.id] = 1;
       renderDishControl(row, d);
@@ -984,6 +1267,153 @@ $("openBill").onclick = () => {
 $("closeBill").onclick = () => $("billModal").classList.remove("open");
 $("billModal").onclick = e => { if (e.target === $("billModal")) $("billModal").classList.remove("open"); };
 
+function renderCategoryBar() {
+  const cats = [...new Set(allDishes.map(d => d.category || "Main Course"))];
+  const pills = [["ALL", tr("all")], ...cats.map(c => [c, c])];
+  $("catBar").replaceChildren(...pills.map(([val, label]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cat-pill" + (activeCategory === val ? " active" : "");
+    b.textContent = label;
+    b.onclick = () => {
+      activeCategory = val;
+      renderCategoryBar();
+      renderMenuList();
+    };
+    return b;
+  }));
+}
+
+function renderMenuList() {
+  const q = searchQuery.trim().toLowerCase();
+  const filtered = allDishes.filter(d => {
+    const cat = d.category || "Main Course";
+    if (activeCategory !== "ALL" && cat !== activeCategory) return false;
+    const isVeg = d.is_veg !== 0 && d.is_veg !== false;
+    if (vegFilter === "veg" && !isVeg) return false;
+    if (vegFilter === "nonveg" && isVeg) return false;
+    if (q && !d.name.toLowerCase().includes(q) && !cat.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  $("dishCount").textContent = filtered.length + (filtered.length === 1 ? " item" : " items");
+  if (!allDishes.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = tr("noMenu");
+    $("menu").replaceChildren(empty);
+    return;
+  }
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = tr("emptyMenu");
+    $("menu").replaceChildren(empty);
+    return;
+  }
+  const rows = filtered.map(d => {
+    const isVeg = d.is_veg !== 0 && d.is_veg !== false;
+    const row = document.createElement("div");
+    row.className = "dish";
+    row.dataset.dishId = d.id;
+
+    const info = document.createElement("div");
+    info.className = "dish-info";
+    const name = document.createElement("div");
+    name.className = "dish-name";
+    const dot = document.createElement("span");
+    dot.className = isVeg ? "veg-dot" : "nonveg-dot";
+    dot.setAttribute("aria-label", isVeg ? "Veg" : "Non-Veg");
+    name.append(dot, document.createTextNode(d.name));
+    const price = document.createElement("div");
+    price.className = "dish-price";
+    price.textContent = "₹" + d.price;
+    const cat = document.createElement("div");
+    cat.className = "dish-cat";
+    cat.textContent = d.category || "Main Course";
+    info.append(name, price, cat);
+
+    row.append(info);
+    if (validQR) renderDishControl(row, d);
+    return row;
+  });
+  $("menu").replaceChildren(...rows);
+}
+
+$("searchInput").addEventListener("input", e => {
+  searchQuery = e.target.value || "";
+  renderMenuList();
+});
+
+document.querySelectorAll("[data-veg]").forEach(btn => {
+  btn.onclick = () => {
+    vegFilter = btn.dataset.veg;
+    document.querySelectorAll("[data-veg]").forEach(b => b.classList.toggle("active", b === btn));
+    renderMenuList();
+  };
+});
+
+async function fetchTracker() {
+  if (!validQR) return;
+  const q = new URLSearchParams({ table_no: String(table), token });
+  const res = await fetch("/api/table/orders?" + q.toString(), { cache: "no-store" });
+  if (!res.ok) return;
+  const orders = await res.json();
+  $("trackerCard").classList.toggle("show", orders.length > 0);
+  if (!orders.length) return;
+  const hasActive = orders.some(o => o.status === "new" || o.status === "cooking");
+  $("trackerLive").hidden = !hasActive;
+  $("trackerList").replaceChildren(...orders.slice(0, 5).map(o => {
+    const wrap = document.createElement("div");
+    wrap.className = "ord-track";
+    const top = document.createElement("div");
+    top.className = "ord-track-top";
+    const idEl = document.createElement("span");
+    idEl.textContent = "Order #" + o.id + (o.customer_name ? " · " + o.customer_name : "");
+    const amtEl = document.createElement("span");
+    amtEl.textContent = "₹" + o.total + (o.paid ? " · PAID" : "");
+    top.append(idEl, amtEl);
+
+    const items = document.createElement("div");
+    items.className = "ord-track-items";
+    items.textContent = o.items.map(i => i.qty + "× " + i.name).join(", ");
+    wrap.append(top, items);
+
+    if (o.status === "cancelled") {
+      const c = document.createElement("div");
+      c.className = "ord-cancelled";
+      c.textContent = tr("cancelled") + (o.cancel_reason ? " — " + o.cancel_reason : "");
+      wrap.append(c);
+    } else {
+      const steps = document.createElement("div");
+      steps.className = "steps";
+      const orderIdx = o.status === "new" ? 0 : (o.status === "cooking" ? 1 : 2);
+      [[tr("stepNew"), 0], [tr("stepCook"), 1], [tr("stepServed"), 2]].forEach(([lbl, idx]) => {
+        const s = document.createElement("div");
+        s.className = "step";
+        if (o.status === "served") s.classList.add("served");
+        else if (idx < orderIdx) s.classList.add("done");
+        else if (idx === orderIdx) s.classList.add("current");
+        s.textContent = lbl;
+        steps.append(s);
+      });
+      wrap.append(steps);
+    }
+    return wrap;
+  }));
+
+  clearTimeout(trackerTimer);
+  if (hasActive && document.visibilityState !== "hidden") {
+    trackerTimer = setTimeout(() => {
+      fetchTracker().catch(() => {});
+      fetchBill().catch(() => {});
+    }, 6000);
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (validQR && document.visibilityState === "visible") fetchTracker().catch(() => {});
+});
+
 async function load() {
   fetch("/api/info").then(r => r.ok ? r.json() : null).then(info => {
     if (info && info.restaurant_name) {
@@ -994,75 +1424,43 @@ async function load() {
 
   validQR = Boolean(table && token);
   if (validQR) {
-    $("tableBadge").textContent = "Table " + table;
     $("guestCard").hidden = false;
     try {
       const saved = localStorage.getItem(guestStorageKey()) || "";
       if (saved) $("customerName").value = saved;
     } catch {}
-    updateGuestGreet();
   } else {
-    $("tableBadge").textContent = "Preview";
     $("guestCard").hidden = true;
-    showMsg("Menu Preview Mode — Order dene, waiter bulane, ya pay karne ke liye apne table ka QR code scan karein.", "info");
     $("btn").disabled = true;
-    $("btn").textContent = "Scan Table QR";
     callBtns.forEach(b => b.disabled = true);
     noteChips.forEach(c => c.disabled = true);
     document.querySelectorAll("[data-star]").forEach(s => s.disabled = true);
   }
+  applyLang();
 
-  let dishes = [];
   try {
     const res = await fetch("/api/menu");
     if (!res.ok) throw new Error();
-    dishes = await res.json();
+    allDishes = await res.json();
   } catch {
     showMsg("Menu load nahi ho raha. Internet check karke page refresh karein.", true);
     return;
   }
 
-  $("dishCount").textContent = dishes.length + (dishes.length === 1 ? " item" : " items");
-  if (!dishes.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = "Abhi menu available nahi hai. Waiter ko bulayein.";
-    $("menu").replaceChildren(empty);
-  } else {
-    const rows = dishes.map(d => {
-      priceMap[d.id] = d.price;
-      qtyMap[d.id] = 0;
-      const row = document.createElement("div");
-      row.className = "dish";
-      row.dataset.dishId = d.id;
-
-      const info = document.createElement("div");
-      info.className = "dish-info";
-      const name = document.createElement("div");
-      name.className = "dish-name";
-      const dot = document.createElement("span");
-      dot.className = "veg-dot";
-      dot.setAttribute("aria-hidden", "true");
-      name.append(dot, document.createTextNode(d.name));
-      const price = document.createElement("div");
-      price.className = "dish-price";
-      price.textContent = "₹" + d.price;
-      info.append(name, price);
-
-      row.append(info);
-      if (validQR) {
-        renderDishControl(row, d);
-      }
-      return row;
-    });
-    $("menu").replaceChildren(...rows);
+  for (const d of allDishes) {
+    priceMap[d.id] = d.price;
+    if (!(d.id in qtyMap)) qtyMap[d.id] = 0;
   }
+  renderCategoryBar();
+  renderMenuList();
+
   if (validQR) {
     updateCart();
     fetchBill().catch(() => {});
+    fetchTracker().catch(() => {});
   } else {
-    $("cartCount").textContent = "Browse only";
-    $("cartTotal").textContent = dishes.length + " dishes";
+    $("cartCount").textContent = tr("browseOnly");
+    $("cartTotal").textContent = allDishes.length + " dishes";
   }
 }
 
@@ -1097,10 +1495,11 @@ $("btn").onclick = async () => {
     $("note").value = "";
     syncNoteChips();
     fetchBill().catch(() => {});
+    fetchTracker().catch(() => {});
   } catch (e) {
     showMsg(e.message || "Order nahi gaya. Dobara try karein ya waiter ko bulayein.", true);
   }
-  $("btn").textContent = "Place Order";
+  $("btn").textContent = tr("placeOrder");
   updateCart();
 };
 
