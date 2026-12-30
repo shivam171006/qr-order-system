@@ -585,6 +585,9 @@
   }
   .cat-pill.active { background: var(--ink); color: #fff; border-color: var(--ink); }
   .dish-cat { font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+  .portion-list { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; flex-shrink: 0; }
+  .portion-row { display: flex; align-items: center; gap: 6px; }
+  .portion-lbl { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .nonveg-dot {
     display: inline-block;
     width: 11px;
@@ -981,24 +984,22 @@ function updateCart() {
   $("btn").disabled = !validQR || count === 0;
 }
 
-function renderDishControl(row, d) {
-  const q = qtyMap[d.id] || 0;
-  row.classList.toggle("selected", q > 0);
-  const oldCtrl = row.querySelector(".ctrl");
-  const ctrl = document.createElement("div");
-  ctrl.className = "ctrl";
-
+function makeStepper(key, dishObj) {
+  const q = qtyMap[key] || 0;
+  const wrap = document.createElement("div");
+  wrap.className = "ctrl";
+  wrap.dataset.key = key;
   if (q === 0) {
     const add = document.createElement("button");
     add.type = "button";
     add.className = "add-btn";
     add.textContent = tr("add");
     add.onclick = () => {
-      qtyMap[d.id] = 1;
-      renderDishControl(row, d);
+      qtyMap[key] = 1;
+      renderMenuList();
       updateCart();
     };
-    ctrl.append(add);
+    wrap.append(add);
   } else {
     const box = document.createElement("div");
     box.className = "stepper";
@@ -1008,8 +1009,8 @@ function renderDishControl(row, d) {
     minus.setAttribute("aria-label", "Decrease quantity");
     minus.textContent = "−";
     minus.onclick = () => {
-      qtyMap[d.id] = Math.max(0, (qtyMap[d.id] || 0) - 1);
-      renderDishControl(row, d);
+      qtyMap[key] = Math.max(0, (qtyMap[key] || 0) - 1);
+      renderMenuList();
       updateCart();
     };
     const val = document.createElement("span");
@@ -1021,16 +1022,38 @@ function renderDishControl(row, d) {
     plus.setAttribute("aria-label", "Increase quantity");
     plus.textContent = "+";
     plus.onclick = () => {
-      qtyMap[d.id] = Math.min(20, (qtyMap[d.id] || 0) + 1);
-      renderDishControl(row, d);
+      qtyMap[key] = Math.min(20, (qtyMap[key] || 0) + 1);
+      renderMenuList();
       updateCart();
     };
     box.append(minus, val, plus);
-    ctrl.append(box);
+    wrap.append(box);
   }
+  return wrap;
+}
 
-  if (oldCtrl) oldCtrl.replaceWith(ctrl);
-  else row.append(ctrl);
+function renderDishControl(row, d) {
+  const hasHalf = Boolean(d.half_price && Number(d.half_price) > 0);
+  const fullKey = d.id + ":full";
+  const halfKey = d.id + ":half";
+  const isSel = (qtyMap[fullKey] || 0) > 0 || (hasHalf && (qtyMap[halfKey] || 0) > 0);
+  row.classList.toggle("selected", isSel);
+  if (!hasHalf) {
+    row.append(makeStepper(fullKey, d));
+    return;
+  }
+  const plist = document.createElement("div");
+  plist.className = "portion-list";
+  for (const [label, key, price] of [["Half", halfKey, d.half_price], ["Full", fullKey, d.price]]) {
+    const prow = document.createElement("div");
+    prow.className = "portion-row";
+    const lbl = document.createElement("span");
+    lbl.className = "portion-lbl";
+    lbl.textContent = label + " ₹" + price;
+    prow.append(lbl, makeStepper(key, d));
+    plist.append(prow);
+  }
+  row.append(plist);
 }
 
 async function fetchBill() {
@@ -1326,7 +1349,9 @@ function renderMenuList() {
     name.append(dot, document.createTextNode(d.name));
     const price = document.createElement("div");
     price.className = "dish-price";
-    price.textContent = "₹" + d.price;
+    price.textContent = (d.half_price && Number(d.half_price) > 0)
+      ? ("Half ₹" + d.half_price + " · Full ₹" + d.price)
+      : ("₹" + d.price);
     const cat = document.createElement("div");
     cat.className = "dish-cat";
     cat.textContent = d.category || "Main Course";
@@ -1448,8 +1473,12 @@ async function load() {
   }
 
   for (const d of allDishes) {
-    priceMap[d.id] = d.price;
-    if (!(d.id in qtyMap)) qtyMap[d.id] = 0;
+    priceMap[d.id + ":full"] = d.price;
+    if (!(d.id + ":full" in qtyMap)) qtyMap[d.id + ":full"] = 0;
+    if (d.half_price && Number(d.half_price) > 0) {
+      priceMap[d.id + ":half"] = Number(d.half_price);
+      if (!(d.id + ":half" in qtyMap)) qtyMap[d.id + ":half"] = 0;
+    }
   }
   renderCategoryBar();
   renderMenuList();
@@ -1467,10 +1496,13 @@ async function load() {
 $("btn").onclick = async () => {
   const items = Object.entries(qtyMap)
     .filter(([, q]) => q > 0)
-    .map(([id, qty]) => ({ id: Number(id), qty }));
+    .map(([key, qty]) => {
+      const [idStr, portion] = key.split(":");
+      return { id: Number(idStr), qty, portion: portion === "half" ? "half" : "full" };
+    });
   if (!items.length) { showMsg("Kam se kam ek dish chunein.", true); return; }
   $("btn").disabled = true;
-  $("btn").textContent = "Sending...";
+  $("btn").textContent = tr("sending");
   try {
     const customer_name = ($("customerName").value || "").trim();
     const res = await fetch("/api/orders", {
@@ -1487,11 +1519,8 @@ $("btn").onclick = async () => {
     showMsg(nm
       ? "✓ धन्यवाद " + nm + "! Order #" + data.order_id + " kitchen me bhej diya gaya. Total ₹" + data.total
       : "✓ Order #" + data.order_id + " kitchen me bhej diya gaya! Total ₹" + data.total);
-    for (const id of Object.keys(qtyMap)) qtyMap[id] = 0;
-    document.querySelectorAll("[data-dish-id]").forEach(row => {
-      const id = Number(row.dataset.dishId);
-      renderDishControl(row, { id, price: priceMap[id] });
-    });
+    for (const key of Object.keys(qtyMap)) qtyMap[key] = 0;
+    renderMenuList();
     $("note").value = "";
     syncNoteChips();
     fetchBill().catch(() => {});

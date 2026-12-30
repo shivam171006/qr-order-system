@@ -232,7 +232,14 @@
   .add-dish { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; box-shadow: var(--shadow); }
   .add-dish input, .add-dish select, .edit-row input, .edit-row select { font: inherit; font-size: 14px; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 9px; background: #faf9f6; color: var(--ink); }
   .add-dish input[name="name"], .edit-row input[name="name"] { flex: 2; min-width: 160px; }
-  .add-dish input[name="price"], .edit-row input[name="price"] { flex: 1; min-width: 86px; max-width: 120px; }
+  .add-dish input[name="price"], .edit-row input[name="price"], .add-dish input[name="half_price"], .edit-row input[name="half_price"] { flex: 1; min-width: 86px; max-width: 120px; }
+  .tbl-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .tbl-tools select, .tbl-tools input { font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; background: #faf9f6; color: var(--ink); }
+  .tbl-tools input[type="number"] { width: 72px; }
+  .mini-btn { border: 1px solid var(--border); background: #fff; color: var(--ink); border-radius: 7px; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 9px; cursor: pointer; }
+  .disc-row { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; font-size: 13px; flex-wrap: wrap; }
+  .disc-row select, .disc-row input { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: #faf9f6; color: var(--ink); }
+  .disc-row input { width: 82px; }
   .add-dish input[name="category"], .edit-row input[name="category"] { flex: 1.3; min-width: 130px; }
   .edit-row { display: flex; gap: 6px; flex-wrap: wrap; }
   .report-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -393,7 +400,8 @@
     </datalist>
     <form class="add-dish" id="addDishForm">
       <input name="name" type="text" maxlength="80" placeholder="New dish name (e.g. Masala Chai)" required>
-      <input name="price" type="number" min="1" max="50000" placeholder="Price ₹" required>
+      <input name="price" type="number" min="1" max="50000" placeholder="Full ₹" required>
+      <input name="half_price" type="number" min="1" max="50000" placeholder="Half ₹ (opt)">
       <input name="category" type="text" maxlength="40" list="catOptions" placeholder="Category (e.g. Drinks)" value="Main Course">
       <select name="is_veg" aria-label="Veg or Non-Veg">
         <option value="1">Veg</option>
@@ -547,8 +555,12 @@ async function loadCalls() {
   }));
 }
 
+let totalTablesCount = 10;
+const discountState = {};  // table_no -> { type: 'none'|'rs'|'percent', value: number }
+
 async function loadSummary() {
   const s = await api("/api/owner/summary");
+  totalTablesCount = s.tables || totalTablesCount;
   $("kpiOrders").textContent = String(s.orders);
   $("kpiBills").textContent = String(s.bills);
   $("kpiSale").textContent = fmtRs(s.sale_paise);
@@ -680,13 +692,98 @@ async function loadTables() {
 
     const totals = document.createElement("div");
     totals.className = "totals";
-    addTotRow(totals, "Subtotal", fmtRs(t.subtotal_paise));
-    if (t.gst_percent > 0) {
-      const half = (t.gst_percent / 2).toString();
-      addTotRow(totals, "CGST (" + half + "%)", fmtRs(t.cgst_paise));
-      addTotRow(totals, "SGST (" + half + "%)", fmtRs(t.sgst_paise));
+
+    const st = discountState[t.table_no] || { type: "none", value: 0 };
+    const discRow = document.createElement("div");
+    discRow.className = "disc-row";
+    const discLbl = document.createElement("span");
+    discLbl.style.fontWeight = "700";
+    discLbl.textContent = "Discount:";
+    const discSel = document.createElement("select");
+    for (const [val, lbl] of [["none", "None"], ["rs", "₹ Flat"], ["percent", "% Off"]]) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = lbl;
+      discSel.append(opt);
     }
-    addTotRow(totals, "Grand Total", fmtRs(t.total_paise), true);
+    discSel.value = st.type;
+    const discVal = document.createElement("input");
+    discVal.type = "number";
+    discVal.min = "0";
+    discVal.max = "50000";
+    discVal.value = st.value ? String(st.value) : "";
+    discVal.placeholder = st.type === "percent" ? "%" : "₹";
+    discVal.hidden = st.type === "none";
+
+    function renderLiveTotals() {
+      const cur = discountState[t.table_no] || { type: "none", value: 0 };
+      const subRupees = Math.round(t.subtotal_paise / 100);
+      let discRupees = 0;
+      if (cur.type === "rs") discRupees = Math.min(subRupees, Math.max(0, Math.floor(cur.value || 0)));
+      else if (cur.type === "percent") discRupees = Math.floor((subRupees * Math.min(100, Math.max(0, Math.floor(cur.value || 0)))) / 100);
+      const taxableRupees = subRupees - discRupees;
+      const gstPaise = taxableRupees * t.gst_percent;
+      const cgstPaise = Math.floor(gstPaise / 2);
+      const sgstPaise = gstPaise - cgstPaise;
+      const grandPaise = taxableRupees * 100 + gstPaise;
+      totals.replaceChildren();
+      addTotRow(totals, "Subtotal", fmtRs(t.subtotal_paise));
+      if (discRupees > 0) addTotRow(totals, "Discount", "-" + fmtRs(discRupees * 100));
+      if (t.gst_percent > 0) {
+        const half = (t.gst_percent / 2).toString();
+        addTotRow(totals, "CGST (" + half + "%)", fmtRs(cgstPaise));
+        addTotRow(totals, "SGST (" + half + "%)", fmtRs(sgstPaise));
+      }
+      addTotRow(totals, "Grand Total", fmtRs(grandPaise), true);
+    }
+
+    discSel.onchange = () => {
+      discountState[t.table_no] = { type: discSel.value, value: discSel.value === "none" ? 0 : (Number(discVal.value) || 0) };
+      discVal.hidden = discSel.value === "none";
+      discVal.placeholder = discSel.value === "percent" ? "%" : "₹";
+      renderLiveTotals();
+    };
+    discVal.oninput = () => {
+      discountState[t.table_no] = { type: discSel.value, value: Number(discVal.value) || 0 };
+      renderLiveTotals();
+    };
+    discRow.append(discLbl, discSel, discVal);
+    renderLiveTotals();
+
+    const moveTools = document.createElement("div");
+    moveTools.className = "tbl-tools";
+    const moveSel = document.createElement("select");
+    moveSel.setAttribute("aria-label", "Move table to");
+    for (let n = 1; n <= totalTablesCount; n++) {
+      if (n === t.table_no) continue;
+      const opt = document.createElement("option");
+      opt.value = String(n);
+      opt.textContent = "Move to Table " + n;
+      moveSel.append(opt);
+    }
+    const moveBtn = document.createElement("button");
+    moveBtn.type = "button";
+    moveBtn.className = "mini-btn";
+    moveBtn.textContent = "Transfer / Merge";
+    moveBtn.onclick = async () => {
+      const target = Number(moveSel.value);
+      if (!target || !confirm("Table " + t.table_no + " ke sabhi unpaid orders Table " + target + " me move karne hain?")) return;
+      moveBtn.disabled = true;
+      try {
+        await api("/api/owner/tables/" + t.table_no + "/transfer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ to_table: target })
+        });
+        delete discountState[t.table_no];
+        setMsg("Table " + t.table_no + " ke orders Table " + target + " me shift ho gaye.");
+        await refreshLive();
+      } catch (e) {
+        if (e.message !== "login") setMsg(e.message, true);
+        moveBtn.disabled = false;
+      }
+    };
+    if (totalTablesCount > 1) moveTools.append(moveSel, moveBtn);
 
     const actions = document.createElement("div");
     actions.className = "actions";
@@ -707,15 +804,22 @@ async function loadTables() {
       if (t.unserved_count > 0 && !confirm("Is table ke " + t.unserved_count + " order abhi serve nahi hue. Phir bhi bill banana hai?")) {
         return;
       }
+      const curDisc = discountState[t.table_no] || { type: "none", value: 0 };
       btn.disabled = true;
       try {
         const res = await api("/api/owner/tables/" + t.table_no + "/pay", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ order_ids: t.order_ids, method: sel.value })
+          body: JSON.stringify({
+            order_ids: t.order_ids,
+            method: sel.value,
+            discount_type: curDisc.type,
+            discount_value: Math.max(0, Math.floor(curDisc.value || 0))
+          })
         });
         const billUrl = "/owner/bill/" + res.bill_id;
         delete selectedMethod[t.table_no];
+        delete discountState[t.table_no];
         setMsg("Table " + t.table_no + " ka bill " + res.bill_no + " ban gaya.", false, billUrl);
         window.open(billUrl, "_blank", "noopener");
         await refreshLive();
@@ -728,7 +832,7 @@ async function loadTables() {
     };
 
     actions.append(sel, btn);
-    card.append(h3, chips, itemsTable, totals, actions);
+    card.append(h3, chips, moveTools, itemsTable, discRow, totals, actions);
     return card;
   }));
 }
@@ -747,6 +851,7 @@ function buildWhatsAppBillText(b) {
     "--------------------",
     "Subtotal: " + fmtRs(b.subtotal_paise)
   );
+  if (b.discount_paise > 0) lines.push("Discount: -" + fmtRs(b.discount_paise));
   if (b.gst_percent > 0) {
     const half = (b.gst_percent / 2).toString();
     lines.push("CGST (" + half + "%): " + fmtRs(b.cgst_paise));
@@ -1019,6 +1124,8 @@ $("addDishForm").onsubmit = async e => {
   const form = e.target;
   const name = form.name.value.trim();
   const price = Number(form.price.value);
+  const halfRaw = form.half_price.value.trim();
+  const half_price = halfRaw ? Number(halfRaw) : null;
   const category = (form.category.value || "Main Course").trim() || "Main Course";
   const is_veg = form.is_veg.value === "1";
   if (!name || !price || price < 1) return;
@@ -1026,10 +1133,11 @@ $("addDishForm").onsubmit = async e => {
     await api("/api/owner/menu", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, price, category, is_veg })
+      body: JSON.stringify({ name, price, half_price, category, is_veg })
     });
     form.name.value = "";
     form.price.value = "";
+    form.half_price.value = "";
     setMsg('"' + name + '" menu me add ho gayi.');
     await loadMenu();
   } catch (err) {
@@ -1057,7 +1165,15 @@ async function loadMenu() {
       prIn.type = "number";
       prIn.min = 1;
       prIn.max = 50000;
+      prIn.placeholder = "Full ₹";
       prIn.value = String(d.price);
+      const hpIn = document.createElement("input");
+      hpIn.name = "half_price";
+      hpIn.type = "number";
+      hpIn.min = 1;
+      hpIn.max = 50000;
+      hpIn.placeholder = "Half ₹ (opt)";
+      hpIn.value = d.half_price ? String(d.half_price) : "";
       const catIn = document.createElement("input");
       catIn.name = "category";
       catIn.type = "text";
@@ -1072,7 +1188,7 @@ async function loadMenu() {
         vegIn.append(opt);
       }
       vegIn.value = isVeg ? "1" : "0";
-      edit.append(nmIn, prIn, catIn, vegIn);
+      edit.append(nmIn, prIn, hpIn, catIn, vegIn);
 
       const btns = document.createElement("div");
       btns.className = "dish-btns";
@@ -1082,12 +1198,14 @@ async function loadMenu() {
       save.onclick = async () => {
         save.disabled = true;
         try {
+          const hpRaw = hpIn.value.trim();
           await api("/api/owner/menu/" + d.id, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               name: nmIn.value.trim(),
               price: Number(prIn.value),
+              half_price: hpRaw ? Number(hpRaw) : null,
               category: (catIn.value || "Main Course").trim(),
               is_veg: vegIn.value === "1"
             })
@@ -1126,7 +1244,10 @@ async function loadMenu() {
     name.append(vm, document.createTextNode(d.name), ctag);
     const price = document.createElement("div");
     price.className = "dish-price";
-    price.textContent = "₹" + d.price + (d.available ? " · In stock" : " · Sold out");
+    const priceLabel = (d.half_price && Number(d.half_price) > 0)
+      ? ("Half ₹" + d.half_price + " · Full ₹" + d.price)
+      : ("₹" + d.price);
+    price.textContent = priceLabel + (d.available ? " · In stock" : " · Sold out");
     txt.append(name, price);
     left.append(dot, txt);
     top.append(left);

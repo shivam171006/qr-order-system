@@ -162,6 +162,8 @@ def init_db():
             con.execute("ALTER TABLE menu ADD COLUMN category TEXT NOT NULL DEFAULT 'Main Course'")
         if "is_veg" not in menu_cols:
             con.execute("ALTER TABLE menu ADD COLUMN is_veg INTEGER NOT NULL DEFAULT 1")
+        if "half_price" not in menu_cols:
+            con.execute("ALTER TABLE menu ADD COLUMN half_price INTEGER")
         if con.execute("SELECT COUNT(*) FROM menu").fetchone()[0] == 0:
             con.executemany(
                 "INSERT INTO menu (name, price, category, is_veg) VALUES (?, ?, ?, ?)",
@@ -194,6 +196,8 @@ def init_db():
             con.execute("ALTER TABLE bills ADD COLUMN utr TEXT NOT NULL DEFAULT ''")
         if "customer_name" not in bill_cols:
             con.execute("ALTER TABLE bills ADD COLUMN customer_name TEXT NOT NULL DEFAULT ''")
+        if "discount_paise" not in bill_cols:
+            con.execute("ALTER TABLE bills ADD COLUMN discount_paise INTEGER NOT NULL DEFAULT 0")
 
         con.execute(
             """CREATE TABLE IF NOT EXISTS waiter_calls (
@@ -334,19 +338,38 @@ def build_upi_uri(table_no: int, amount_paise: int) -> str:
     return f"upi://pay?pa={pa}&pn={pn}&am={am}&cu=INR&tn={tn}"
 
 
-def bill_amounts(subtotal_rupees: int, gst_percent: int | None = None) -> dict:
+def bill_amounts(subtotal_rupees: int, gst_percent: int | None = None, discount_rupees: int = 0) -> dict:
     pct = GST_PERCENT if gst_percent is None else gst_percent
+    disc = max(0, min(int(discount_rupees), subtotal_rupees))
+    taxable_rupees = subtotal_rupees - disc
     subtotal_paise = subtotal_rupees * 100
-    gst_paise = subtotal_rupees * pct  # exact integer paise: (rupees * 100 * pct) / 100
+    discount_paise = disc * 100
+    taxable_paise = taxable_rupees * 100
+    gst_paise = taxable_rupees * pct  # exact integer paise on post-discount taxable value
     cgst_paise = gst_paise // 2
     sgst_paise = gst_paise - cgst_paise
     return {
         "subtotal_paise": subtotal_paise,
+        "discount_paise": discount_paise,
         "cgst_paise": cgst_paise,
         "sgst_paise": sgst_paise,
-        "total_paise": subtotal_paise + gst_paise,
+        "total_paise": taxable_paise + gst_paise,
         "gst_percent": pct,
     }
+
+
+def compute_discount_rupees(subtotal_rupees: int, discount_type: str, discount_value: int) -> int:
+    if discount_type == "none" or discount_value == 0:
+        return 0
+    if discount_type == "rs":
+        if discount_value > subtotal_rupees:
+            raise HTTPException(400, "Discount bill subtotal se zyada nahi ho sakta.")
+        return int(discount_value)
+    if discount_type == "percent":
+        if discount_value > 100:
+            raise HTTPException(400, "Percent discount 0 se 100 ke beech hona chahiye.")
+        return (subtotal_rupees * int(discount_value)) // 100
+    raise HTTPException(400, "Discount type galat hai.")
 
 
 def order_lines(row) -> list[dict]:
@@ -418,7 +441,17 @@ def latest_customer_name(rows) -> str:
     return ""
 
 
-def settle_orders_tx(con, table_no: int, order_ids: list[int], method: str, utr: str = "", claim_id: int | None = None, expected_paise: int | None = None):
+def settle_orders_tx(
+    con,
+    table_no: int,
+    order_ids: list[int],
+    method: str,
+    utr: str = "",
+    claim_id: int | None = None,
+    expected_paise: int | None = None,
+    discount_type: str = "none",
+    discount_value: int = 0,
+):
     placeholders = ",".join("?" for _ in order_ids)
     rows = con.execute(
         f"SELECT * FROM orders WHERE table_no = ? AND paid = 0 AND status != 'cancelled' AND id IN ({placeholders}) ORDER BY id",
@@ -431,7 +464,8 @@ def settle_orders_tx(con, table_no: int, order_ids: list[int], method: str, utr:
         )
     lines, subtotal_rupees = merge_lines(rows)
     guest_name = latest_customer_name(rows)
-    amounts = bill_amounts(subtotal_rupees)
+    disc_rupees = compute_discount_rupees(subtotal_rupees, discount_type, discount_value)
+    amounts = bill_amounts(subtotal_rupees, discount_rupees=disc_rupees)
     if expected_paise is not None and amounts["total_paise"] != expected_paise:
         raise HTTPException(409, "Bill amount badal gaya hai. Page refresh karein.")
     cur = con.execute(
@@ -442,12 +476,13 @@ def settle_orders_tx(con, table_no: int, order_ids: list[int], method: str, utr:
         raise HTTPException(409, "Bill pehle hi ban chuka hai. Page refresh karein.")
     cur = con.execute(
         """INSERT INTO bills
-           (table_no, lines, subtotal_paise, cgst_paise, sgst_paise, total_paise, gst_percent, method, utr, customer_name)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           (table_no, lines, subtotal_paise, discount_paise, cgst_paise, sgst_paise, total_paise, gst_percent, method, utr, customer_name)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             table_no,
             json.dumps(lines),
             amounts["subtotal_paise"],
+            amounts["discount_paise"],
             amounts["cgst_paise"],
             amounts["sgst_paise"],
             amounts["total_paise"],
@@ -487,6 +522,7 @@ def settle_orders_tx(con, table_no: int, order_ids: list[int], method: str, utr:
 class Item(BaseModel):
     id: int
     qty: int = Field(ge=1, le=20)
+    portion: Literal["full", "half"] = "full"
 
 
 class Order(BaseModel):
@@ -526,6 +562,12 @@ class Login(BaseModel):
 class Pay(BaseModel):
     order_ids: list[int] = Field(min_length=1, max_length=100)
     method: Literal["cash", "upi", "card"]
+    discount_type: Literal["none", "rs", "percent"] = "none"
+    discount_value: int = Field(default=0, ge=0, le=50000)
+
+
+class TransferTable(BaseModel):
+    to_table: int = Field(ge=1, le=1000)
 
 
 class DishInput(BaseModel):
@@ -533,6 +575,7 @@ class DishInput(BaseModel):
     price: int = Field(ge=1, le=50000)
     category: str = Field(default="Main Course", max_length=40)
     is_veg: bool = True
+    half_price: int | None = Field(default=None, ge=1, le=50000)
 
 
 def clean_category(raw: str) -> str:
@@ -652,7 +695,7 @@ def public_info():
 def get_menu():
     with db() as con:
         rows = con.execute(
-            "SELECT id, name, price, category, is_veg FROM menu WHERE available = 1 ORDER BY id"
+            "SELECT id, name, price, category, is_veg, half_price FROM menu WHERE available = 1 ORDER BY id"
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -681,11 +724,22 @@ async def create_order(order: Order):
     lines, total = [], 0
     with db() as con:
         for item in order.items:
-            dish = con.execute("SELECT name, price, available FROM menu WHERE id = ?", (item.id,)).fetchone()
+            dish = con.execute(
+                "SELECT name, price, available, half_price FROM menu WHERE id = ?",
+                (item.id,),
+            ).fetchone()
             if dish is None or not dish["available"]:
                 raise HTTPException(400, "Koi dish abhi available nahi hai. Menu refresh karein.")
-            lines.append({"name": dish["name"], "qty": item.qty, "price": dish["price"]})
-            total += dish["price"] * item.qty
+            if item.portion == "half":
+                if not dish["half_price"]:
+                    raise HTTPException(400, f"{dish['name']} ka Half plate available nahi hai.")
+                line_name = f"{dish['name']} (Half)"
+                unit_price = int(dish["half_price"])
+            else:
+                line_name = dish["name"]
+                unit_price = int(dish["price"])
+            lines.append({"name": line_name, "qty": item.qty, "price": unit_price})
+            total += unit_price * item.qty
         cur = con.execute(
             "INSERT INTO orders (table_no, items, note, total, customer_name) VALUES (?, ?, ?, ?, ?)",
             (order.table_no, json.dumps(lines), note, total, customer_name),
@@ -1005,7 +1059,7 @@ def owner_menu(request: Request):
     require(request, ("owner",))
     with db() as con:
         rows = con.execute(
-            "SELECT id, name, price, available, category, is_veg FROM menu ORDER BY id"
+            "SELECT id, name, price, available, category, is_veg, half_price FROM menu ORDER BY id"
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -1031,14 +1085,18 @@ async def add_dish(data: DishInput, request: Request):
         raise HTTPException(400, "Dish ka naam zaroori hai.")
     category = clean_category(data.category)
     is_veg = 1 if data.is_veg else 0
+    half_price = data.half_price
     with db() as con:
         cur = con.execute(
-            "INSERT INTO menu (name, price, available, category, is_veg) VALUES (?, ?, 1, ?, ?)",
-            (name, data.price, category, is_veg),
+            "INSERT INTO menu (name, price, available, category, is_veg, half_price) VALUES (?, ?, 1, ?, ?, ?)",
+            (name, data.price, category, is_veg, half_price),
         )
         dish_id = cur.lastrowid
     await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
-    return {"id": dish_id, "name": name, "price": data.price, "available": 1, "category": category, "is_veg": is_veg}
+    return {
+        "id": dish_id, "name": name, "price": data.price,
+        "available": 1, "category": category, "is_veg": is_veg, "half_price": half_price,
+    }
 
 
 @app.put("/api/owner/menu/{dish_id}")
@@ -1049,15 +1107,16 @@ async def update_dish(dish_id: int, data: DishInput, request: Request):
         raise HTTPException(400, "Dish ka naam zaroori hai.")
     category = clean_category(data.category)
     is_veg = 1 if data.is_veg else 0
+    half_price = data.half_price
     with db() as con:
         cur = con.execute(
-            "UPDATE menu SET name = ?, price = ?, category = ?, is_veg = ? WHERE id = ?",
-            (name, data.price, category, is_veg, dish_id),
+            "UPDATE menu SET name = ?, price = ?, category = ?, is_veg = ?, half_price = ? WHERE id = ?",
+            (name, data.price, category, is_veg, half_price, dish_id),
         )
         if cur.rowcount == 0:
             raise HTTPException(404, "Dish nahi mili")
         row = con.execute(
-            "SELECT id, name, price, available, category, is_veg FROM menu WHERE id = ?",
+            "SELECT id, name, price, available, category, is_veg, half_price FROM menu WHERE id = ?",
             (dish_id,),
         ).fetchone()
     await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
@@ -1221,6 +1280,48 @@ def owner_tables(request: Request):
     return result
 
 
+@app.post("/api/owner/tables/{table_no}/transfer")
+async def transfer_table(table_no: int, data: TransferTable, request: Request):
+    require(request, ("owner",))
+    to_table = data.to_table
+    if not 1 <= to_table <= TABLES:
+        raise HTTPException(400, f"Target table 1 se {TABLES} ke beech hona chahiye.")
+    if to_table == table_no:
+        raise HTTPException(400, "Wahi table select kiya hai.")
+    con = sqlite3.connect(DB, timeout=10, isolation_level=None)
+    con.row_factory = sqlite3.Row
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        cur = con.execute(
+            "UPDATE orders SET table_no = ? WHERE table_no = ? AND paid = 0 AND status != 'cancelled'",
+            (to_table, table_no),
+        )
+        moved = cur.rowcount
+        if moved == 0:
+            con.execute("ROLLBACK")
+            raise HTTPException(404, "Is table par koi unpaid order nahi hai.")
+        # Reject pending payment claims on source/destination because their bill changed
+        inv = con.execute(
+            "UPDATE payment_claims SET status = 'rejected' WHERE status = 'pending' AND table_no IN (?, ?)",
+            (table_no, to_table),
+        ).rowcount
+        con.execute("COMMIT")
+    except HTTPException:
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        raise
+    except Exception:
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        raise
+    finally:
+        con.close()
+    await hub.broadcast("order_updated", {"from_table": table_no, "to_table": to_table})
+    if inv:
+        await hub.broadcast("payment_claim_updated", {"from_table": table_no, "to_table": to_table}, roles=("owner",))
+    return {"moved": moved, "from_table": table_no, "to_table": to_table}
+
+
 @app.post("/api/owner/tables/{table_no}/pay")
 async def pay_table(table_no: int, data: Pay, request: Request):
     require(request, ("owner",))
@@ -1229,7 +1330,14 @@ async def pay_table(table_no: int, data: Pay, request: Request):
     con.row_factory = sqlite3.Row
     try:
         con.execute("BEGIN IMMEDIATE")
-        new_bill_id = settle_orders_tx(con, table_no, order_ids, data.method)
+        new_bill_id = settle_orders_tx(
+            con,
+            table_no,
+            order_ids,
+            data.method,
+            discount_type=data.discount_type,
+            discount_value=data.discount_value,
+        )
         con.execute("COMMIT")
     except HTTPException:
         if con.in_transaction:
@@ -1275,6 +1383,7 @@ def get_bill(bill_id: int, request: Request):
         "table_no": row["table_no"],
         "lines": json.loads(row["lines"]),
         "subtotal_paise": row["subtotal_paise"],
+        "discount_paise": row["discount_paise"] or 0,
         "cgst_paise": row["cgst_paise"],
         "sgst_paise": row["sgst_paise"],
         "total_paise": row["total_paise"],
@@ -1403,7 +1512,7 @@ def owner_report_csv(request: Request, days: int = 1):
     offset = f"-{days - 1} days"
     with db() as con:
         rows = con.execute(
-            """SELECT id, table_no, customer_name, method, utr, subtotal_paise, cgst_paise, sgst_paise, total_paise, lines, created_at
+            """SELECT id, table_no, customer_name, method, utr, subtotal_paise, discount_paise, cgst_paise, sgst_paise, total_paise, lines, created_at
                FROM bills
                WHERE date(created_at) >= date('now', 'localtime', ?)
                ORDER BY id DESC""",
@@ -1414,7 +1523,7 @@ def owner_report_csv(request: Request, days: int = 1):
     writer = csv.writer(buf)
     writer.writerow([
         "Bill No", "Date Time", "Table", "Guest Name", "Payment",
-        "UTR", "Subtotal (Rs)", "CGST (Rs)", "SGST (Rs)", "Total (Rs)", "Items",
+        "UTR", "Subtotal (Rs)", "Discount (Rs)", "CGST (Rs)", "SGST (Rs)", "Total (Rs)", "Items",
     ])
     for r in rows:
         items_str = "; ".join(f"{l.get('qty', 1)}x {l.get('name', '')}" for l in json.loads(r["lines"]))
@@ -1426,6 +1535,7 @@ def owner_report_csv(request: Request, days: int = 1):
             r["method"].upper(),
             csv_safe(r["utr"] or ""),
             format_paise_plain(int(r["subtotal_paise"])),
+            format_paise_plain(int(r["discount_paise"] or 0)),
             format_paise_plain(int(r["cgst_paise"])),
             format_paise_plain(int(r["sgst_paise"])),
             format_paise_plain(int(r["total_paise"])),

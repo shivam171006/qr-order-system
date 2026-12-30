@@ -79,14 +79,49 @@
   .wa-box { width: 100%; max-width: 390px; display: flex; gap: 8px; }
   .wa-box input { flex: 1; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; padding: 10px 12px; border: 1px solid #cfc8bc; border-radius: 10px; background: #fff; }
   .wa-box button { flex: 0 0 auto; background: #166534; border-color: #166534; padding: 10px 14px; }
+  .size-bar {
+    width: 100%;
+    max-width: 390px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: #e3ded3;
+    padding: 4px;
+    border-radius: 10px;
+  }
+  .size-bar button {
+    border: 0;
+    background: transparent;
+    color: #444;
+    padding: 7px 6px;
+    font-size: 12px;
+    border-radius: 7px;
+  }
+  .size-bar button.active { background: #1c1917; color: #fff; }
+  body.p58 .receipt { max-width: 220px; padding: 10px 8px; font-size: 11px; }
+  body.p58 h1 { font-size: 15px; }
+  body.p58 table, body.p58 .meta, body.p58 .row { font-size: 10px; }
+  body.p58 .grand { font-size: 13px; }
+  body.p80 .receipt { max-width: 300px; padding: 12px 10px; font-size: 12px; }
+  body.p80 h1 { font-size: 17px; }
+  body.p80 table, body.p80 .meta, body.p80 .row { font-size: 11px; }
+  body.p80 .grand { font-size: 15px; }
   @media print {
     body { background: #fff; padding: 0; display: block; }
     .receipt { box-shadow: none; border: 0; border-radius: 0; max-width: none; padding: 0; }
-    .actions, .wa-box { display: none; }
+    body.p58 .receipt { width: 54mm; max-width: 54mm; margin: 0; }
+    body.p80 .receipt { width: 74mm; max-width: 74mm; margin: 0; }
+    .actions, .wa-box, .size-bar { display: none !important; }
   }
 </style>
+<style id="pageSizeStyle"></style>
 </head>
 <body>
+<div class="size-bar" role="group" aria-label="Printer paper size">
+  <button type="button" data-size="std" class="active">Standard</button>
+  <button type="button" data-size="p58">58mm Thermal</button>
+  <button type="button" data-size="p80">80mm Thermal</button>
+</div>
 <div class="receipt" id="content">Loading...</div>
 <div class="wa-box">
   <input id="waPhone" type="tel" maxlength="15" placeholder="Customer WhatsApp no. (optional)">
@@ -190,6 +225,9 @@ async function load() {
   root.append(table, document.createElement("hr"));
 
   addLine(root, "Subtotal", fmtRs(b.subtotal_paise));
+  if (b.discount_paise > 0) {
+    addLine(root, "Discount", "-" + fmtRs(b.discount_paise));
+  }
   if (b.gst_percent > 0) {
     const half = (b.gst_percent / 2).toString();
     addLine(root, "CGST (" + half + "%)", fmtRs(b.cgst_paise));
@@ -222,6 +260,7 @@ async function load() {
       "--------------------",
       "Subtotal: " + fmtRs(b.subtotal_paise)
     );
+    if (b.discount_paise > 0) lines.push("Discount: -" + fmtRs(b.discount_paise));
     if (b.gst_percent > 0) {
       const half = (b.gst_percent / 2).toString();
       lines.push("CGST (" + half + "%): " + fmtRs(b.cgst_paise));
@@ -238,6 +277,25 @@ async function load() {
     window.open(wa, "_blank", "noopener");
   };
 }
+
+function applyPrintSize(sz) {
+  document.body.classList.remove("p58", "p80");
+  if (sz === "p58" || sz === "p80") document.body.classList.add(sz);
+  document.querySelectorAll("[data-size]").forEach(b => b.classList.toggle("active", b.dataset.size === sz));
+  const ps = $("pageSizeStyle");
+  if (sz === "p58") ps.textContent = "@media print { @page { size: 58mm auto; margin: 2mm; } }";
+  else if (sz === "p80") ps.textContent = "@media print { @page { size: 80mm auto; margin: 3mm; } }";
+  else ps.textContent = "";
+}
+let savedSize = "std";
+try { savedSize = localStorage.getItem("qr_bill_width") || "std"; } catch {}
+applyPrintSize(savedSize);
+document.querySelectorAll("[data-size]").forEach(b => {
+  b.onclick = () => {
+    applyPrintSize(b.dataset.size);
+    try { localStorage.setItem("qr_bill_width", b.dataset.size); } catch {}
+  };
+});
 
 load().catch(() => { $("content").textContent = "Bill load nahi hua."; });
 </script>
