@@ -217,6 +217,8 @@
   .dish { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); }
   .dish-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .dish-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .dish-thumb { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; background: #f3f0ea; }
+  .dish-thumb-empty { width: 52px; height: 52px; border-radius: 10px; border: 1px dashed var(--border); background: #faf9f6; display: grid; place-items: center; font-size: 10px; color: var(--muted); flex-shrink: 0; }
   .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
   .status-dot.off { background: #a8a29e; }
   .dish-name { font-weight: 700; font-size: 15px; }
@@ -1230,6 +1232,18 @@ async function loadMenu() {
     top.className = "dish-top";
     const left = document.createElement("div");
     left.className = "dish-left";
+    if (d.image_url) {
+      const thumb = document.createElement("img");
+      thumb.className = "dish-thumb";
+      thumb.src = d.image_url;
+      thumb.alt = d.name;
+      left.append(thumb);
+    } else {
+      const ph = document.createElement("div");
+      ph.className = "dish-thumb-empty";
+      ph.textContent = "No img";
+      left.append(ph);
+    }
     const dot = document.createElement("span");
     dot.className = "status-dot" + (d.available ? "" : " off");
     const txt = document.createElement("div");
@@ -1265,6 +1279,9 @@ async function loadMenu() {
     const editBtn = document.createElement("button");
     editBtn.textContent = "Edit";
     editBtn.onclick = () => { editingDishId = d.id; loadMenu(); };
+    const photoBtn = document.createElement("button");
+    photoBtn.textContent = d.image_url ? "Change Photo" : "Add Photo";
+    photoBtn.onclick = () => pickAndUploadDishPhoto(d.id, d.name, photoBtn);
     const delBtn = document.createElement("button");
     delBtn.className = "del";
     delBtn.textContent = "Delete";
@@ -1279,10 +1296,81 @@ async function loadMenu() {
         if (err.message !== "login") setMsg(err.message, true);
       }
     };
-    btns.append(togBtn, editBtn, delBtn);
+    btns.append(togBtn, editBtn, photoBtn);
+    if (d.image_url) {
+      const rmBtn = document.createElement("button");
+      rmBtn.textContent = "Remove Photo";
+      rmBtn.onclick = async () => {
+        if (!confirm('"' + d.name + '" ki photo hatani hai?')) return;
+        rmBtn.disabled = true;
+        try {
+          await api("/api/owner/menu/" + d.id + "/image", { method: "DELETE" });
+          setMsg('"' + d.name + '" ki photo hata di.');
+          await loadMenu();
+        } catch (err) {
+          if (err.message !== "login") setMsg(err.message, true);
+        }
+      };
+      btns.append(rmBtn);
+    }
+    btns.append(delBtn);
     row.append(top, btns);
     return row;
   }));
+}
+
+async function compressImageToDataUrl(file, maxDim = 640, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Photo read nahi hui."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Valid image file chunein."));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function pickAndUploadDishPhoto(dishId, dishName, btn) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/jpeg,image/png,image/webp";
+  input.onchange = async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Uploading...";
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      await api("/api/owner/menu/" + dishId + "/image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data_url: dataUrl })
+      });
+      setMsg('"' + dishName + '" ki photo upload ho gayi!');
+      await loadMenu();
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = orig;
+      if (err.message !== "login") setMsg(err.message || "Photo upload nahi hui.", true);
+    }
+  };
+  input.click();
 }
 
 async function refreshLive() {

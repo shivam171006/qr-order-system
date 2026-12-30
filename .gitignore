@@ -4,10 +4,11 @@ config.py
 .env.*
 !.env.example
 
-# Database & backups
+# Database & backups & uploads
 orders.db
 orders.db-*
 backups/
+uploads/
 
 # Python / virtualenv
 .venv/

@@ -1,3 +1,4 @@
+import base64
 import csv
 import hashlib
 import hmac
@@ -5,6 +6,7 @@ import io
 import json
 import os
 import re
+import secrets
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -164,6 +166,8 @@ def init_db():
             con.execute("ALTER TABLE menu ADD COLUMN is_veg INTEGER NOT NULL DEFAULT 1")
         if "half_price" not in menu_cols:
             con.execute("ALTER TABLE menu ADD COLUMN half_price INTEGER")
+        if "image_url" not in menu_cols:
+            con.execute("ALTER TABLE menu ADD COLUMN image_url TEXT NOT NULL DEFAULT ''")
         if con.execute("SELECT COUNT(*) FROM menu").fetchone()[0] == 0:
             con.executemany(
                 "INSERT INTO menu (name, price, category, is_veg) VALUES (?, ?, ?, ?)",
@@ -590,6 +594,52 @@ def csv_safe(val) -> str:
     return s
 
 
+class DishImageUpload(BaseModel):
+    data_url: str = Field(min_length=20, max_length=2_200_000)
+
+
+IMAGE_NAME_RE = re.compile(r"^dish-\d+-[a-f0-9]{12}\.(jpg|png|webp)$")
+DATA_URL_RE = re.compile(r"^data:image/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\r\n]+)$")
+MAX_IMAGE_BYTES = 1_500_000
+
+
+def upload_dir() -> Path:
+    d = DB.parent / "uploads"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def delete_dish_image_file(image_url: str):
+    if not image_url or not image_url.startswith("/api/menu-images/"):
+        return
+    fname = image_url.rsplit("/", 1)[-1]
+    if not IMAGE_NAME_RE.match(fname):
+        return
+    path = upload_dir() / fname
+    if path.exists():
+        path.unlink(missing_ok=True)
+
+
+def decode_and_validate_image(data_url: str) -> tuple[bytes, str]:
+    m = DATA_URL_RE.match((data_url or "").strip())
+    if not m:
+        raise HTTPException(400, "Sirf JPG, PNG, ya WebP photo upload karein.")
+    raw_b64 = re.sub(r"\s+", "", m.group(2))
+    try:
+        raw = base64.b64decode(raw_b64, validate=True)
+    except Exception as e:
+        raise HTTPException(400, "Photo data kharab hai. Dobara try karein.") from e
+    if not raw or len(raw) > MAX_IMAGE_BYTES:
+        raise HTTPException(400, "Photo bahut badi hai (max 1.5 MB).")
+    if raw.startswith(b"\xff\xd8\xff"):
+        return raw, "jpg"
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return raw, "png"
+    if raw.startswith(b"RIFF") and len(raw) >= 12 and raw[8:12] == b"WEBP":
+        return raw, "webp"
+    raise HTTPException(400, "Valid JPG, PNG, ya WebP photo upload karein.")
+
+
 class CancelOrder(BaseModel):
     reason: str = Field(default="", max_length=160)
 
@@ -695,9 +745,21 @@ def public_info():
 def get_menu():
     with db() as con:
         rows = con.execute(
-            "SELECT id, name, price, category, is_veg, half_price FROM menu WHERE available = 1 ORDER BY id"
+            "SELECT id, name, price, category, is_veg, half_price, image_url FROM menu WHERE available = 1 ORDER BY id"
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+@app.get("/api/menu-images/{filename}")
+def get_menu_image(filename: str):
+    if not IMAGE_NAME_RE.match(filename):
+        raise HTTPException(404, "Image nahi mili.")
+    path = upload_dir() / filename
+    if not path.exists():
+        raise HTTPException(404, "Image nahi mili.")
+    ext = filename.rsplit(".", 1)[-1]
+    media = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[ext]
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/table/orders")
@@ -1059,7 +1121,7 @@ def owner_menu(request: Request):
     require(request, ("owner",))
     with db() as con:
         rows = con.execute(
-            "SELECT id, name, price, available, category, is_veg, half_price FROM menu ORDER BY id"
+            "SELECT id, name, price, available, category, is_veg, half_price, image_url FROM menu ORDER BY id"
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -1095,7 +1157,7 @@ async def add_dish(data: DishInput, request: Request):
     await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
     return {
         "id": dish_id, "name": name, "price": data.price,
-        "available": 1, "category": category, "is_veg": is_veg, "half_price": half_price,
+        "available": 1, "category": category, "is_veg": is_veg, "half_price": half_price, "image_url": "",
     }
 
 
@@ -1116,20 +1178,56 @@ async def update_dish(dish_id: int, data: DishInput, request: Request):
         if cur.rowcount == 0:
             raise HTTPException(404, "Dish nahi mili")
         row = con.execute(
-            "SELECT id, name, price, available, category, is_veg, half_price FROM menu WHERE id = ?",
+            "SELECT id, name, price, available, category, is_veg, half_price, image_url FROM menu WHERE id = ?",
             (dish_id,),
         ).fetchone()
     await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
     return dict(row)
 
 
+@app.post("/api/owner/menu/{dish_id}/image")
+async def upload_dish_image(dish_id: int, data: DishImageUpload, request: Request):
+    require(request, ("owner",))
+    raw, ext = decode_and_validate_image(data.data_url)
+    with db() as con:
+        row = con.execute("SELECT image_url FROM menu WHERE id = ?", (dish_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Dish nahi mili")
+        old_url = row["image_url"] or ""
+        filename = f"dish-{dish_id}-{secrets.token_hex(6)}.{ext}"
+        dest = upload_dir() / filename
+        dest.write_bytes(raw)
+        new_url = f"/api/menu-images/{filename}"
+        con.execute("UPDATE menu SET image_url = ? WHERE id = ?", (new_url, dish_id))
+    delete_dish_image_file(old_url)
+    await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
+    return {"id": dish_id, "image_url": new_url}
+
+
+@app.delete("/api/owner/menu/{dish_id}/image")
+async def remove_dish_image(dish_id: int, request: Request):
+    require(request, ("owner",))
+    with db() as con:
+        row = con.execute("SELECT image_url FROM menu WHERE id = ?", (dish_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Dish nahi mili")
+        old_url = row["image_url"] or ""
+        con.execute("UPDATE menu SET image_url = '' WHERE id = ?", (dish_id,))
+    delete_dish_image_file(old_url)
+    await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
+    return {"ok": True}
+
+
 @app.delete("/api/owner/menu/{dish_id}")
 async def delete_dish(dish_id: int, request: Request):
     require(request, ("owner",))
     with db() as con:
-        cur = con.execute("DELETE FROM menu WHERE id = ?", (dish_id,))
-        if cur.rowcount == 0:
+        row = con.execute("SELECT image_url FROM menu WHERE id = ?", (dish_id,)).fetchone()
+        if row is None:
             raise HTTPException(404, "Dish nahi mili")
+        old_url = row["image_url"] or ""
+        con.execute("DELETE FROM menu WHERE id = ?", (dish_id,))
+    delete_dish_image_file(old_url)
     await hub.broadcast("menu_updated", {"dish_id": dish_id}, roles=("owner",))
     return {"ok": True}
 
